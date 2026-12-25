@@ -103,13 +103,25 @@ A value that is too weak to trust is left empty or gets a remark.
 ## Install
 
 1. Download [`PARAFAC_Studio_Setup.exe`](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe) (73 MB). All versions are on the [releases page](https://github.com/monika-sciencegirl/parafac-studio/releases).
-2. Open it and follow the pages. You do not need administrator rights, .NET or any other program.
-3. Start **PARAFAC Studio** from the Start menu.
+2. Open it. If Windows shows a blue window, see [the Windows warning](#windows-protected-your-pc) below.
+3. Follow the pages. You do not need administrator rights, .NET or any other program.
+4. Start **PARAFAC Studio** from the Start menu.
 
 You need 64-bit Windows 10 (version 1809 or newer) or Windows 11, and about 250 MB of free space. Saving as PDF uses Microsoft Edge or Chrome on your own computer.
 
-> [!NOTE]
-> The Setup file has no digital signature yet, so Windows may show an "unknown publisher" message. Download it only from this page. The release notes give a SHA-256 value to check the file.
+### "Windows protected your PC"
+
+When you open the Setup file, Microsoft Defender SmartScreen may show a blue window with this title. It appears because the file is new and has no digital signature yet, so Windows does not know the publisher.
+
+1. Click **More info**.
+2. Click **Run anyway**.
+
+> [!IMPORTANT]
+> Do this only if you downloaded the file from this GitHub page. To make sure that it is the original file, run this command in PowerShell in your download folder, and compare the result with the SHA-256 value in the [release notes](https://github.com/monika-sciencegirl/parafac-studio/releases/latest):
+>
+> ```powershell
+> Get-FileHash .\PARAFAC_Studio_Setup.exe
+> ```
 
 ## First analysis in five minutes
 
