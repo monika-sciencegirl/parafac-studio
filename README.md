@@ -14,7 +14,7 @@ No programming, no MATLAB licence, no internet connection needed.
 ![.NET](https://img.shields.io/badge/.NET-10-6a4ce2)
 [![Licence](https://img.shields.io/badge/licence-MIT-0a7d1c)](LICENSE)
 
-### [⬇ Download the Setup file](https://github.com/monika-sciencegirl/parafac-studio/releases/latest)
+### [⬇ Download for Windows (.exe)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/components_dark.png">
@@ -102,7 +102,7 @@ A value that is too weak to trust is left empty or gets a remark.
 
 ## Install
 
-1. Download `PARAFAC_Studio_Setup.exe` from the [latest release](https://github.com/monika-sciencegirl/parafac-studio/releases/latest).
+1. Download [`PARAFAC_Studio_Setup.exe`](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe) (73 MB). All versions are on the [releases page](https://github.com/monika-sciencegirl/parafac-studio/releases).
 2. Open it and follow the pages. You do not need administrator rights, .NET or any other program.
 3. Start **PARAFAC Studio** from the Start menu.
 
