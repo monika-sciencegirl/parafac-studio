@@ -1,0 +1,16 @@
+﻿PARAFAC Studio analyses fluorescence excitation-emission matrices (EEMs) with PARAFAC.
+
+Before you start
+- Windows 11 or Windows 10 (64-bit), about 250 MB of free disk space.
+- You do not need administrator rights, .NET or any other program.
+- The app works without internet. Your data stay on your computer.
+
+First steps after the installation
+1. Start PARAFAC Studio from the Start menu.
+2. Press Practice project and choose an empty folder. The app fills it with simulated data.
+3. Press Run everything. The report opens at the end.
+4. For your own data press New project, copy your files into the folders, and press Run everything.
+
+Help (the ? icon in the app, or F1) explains every step, setting and index, and can be searched.
+
+Developed by Dr. Monika (www.drmonikamahajan.com) and Dr. Rahul Raoniar (www.rahulraoniar.com).

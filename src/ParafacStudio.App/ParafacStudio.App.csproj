@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ParafacStudio</AssemblyName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
+    <Version>1.3.1</Version>
+    <Product>PARAFAC Studio</Product>
+    <Company>Dr. Monika and Dr. Rahul Raoniar</Company>
+    <Copyright>Copyright (c) 2026 Dr. Monika and Dr. Rahul Raoniar</Copyright>
+    <AssemblyTitle>PARAFAC Studio</AssemblyTitle>
+    <StartupObject>ParafacStudio.App.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\logo_256.png" Link="logo.png" />
+    <Resource Include="..\..\TERMS.txt" Link="terms.txt" />
+    <ProjectReference Include="..\ParafacStudio.Core\ParafacStudio.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+﻿<Solution>
+  <Project Path="src/ParafacStudio.Core/ParafacStudio.Core.csproj" />
+  <Project Path="src/ParafacStudio.Cli/ParafacStudio.Cli.csproj" />
+  <Project Path="src/ParafacStudio.App/ParafacStudio.App.csproj" />
+</Solution>
