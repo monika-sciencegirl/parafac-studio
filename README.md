@@ -129,18 +129,23 @@ When you open the Setup file, Microsoft Defender SmartScreen may show a blue win
 
 ## Install on a Mac
 
-1. Download [`PARAFAC_Studio_Mac.dmg`](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Mac.dmg) (34 MB) and open it.
+1. Download [`PARAFAC_Studio_Mac.dmg`](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Mac.dmg) (35 MB) and open it.
 2. Drag **PARAFAC Studio** to the **Applications** folder, and open it from there.
 
 You need a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. The app is signed and notarized by Apple.
 
 ## First analysis in five minutes
 
-1. Press **Practice project** and choose an empty folder.
+1. On a Mac, press **Try Demo Data**. On Windows, press **Practice project** and choose an empty folder.
 2. Press **Run everything**. The report opens when it is ready.
 3. The app should suggest **4 components**, which is the number in the simulated data.
 
-For your own data, press **New project**, copy your files into the folders, and press **Run everything**.
+For your own data:
+
+- **On a Mac**, press **Choose Data Folder** and pick the folder that holds your files, or drop it on the window. Then press **Run Everything**.
+- **On Windows**, press **New project**, copy your files into the folders, and press **Run everything**.
+
+The app works out the type of each file and shows it in the Files step, where you can change it. On Windows, these folders are made for you. On a Mac you do not need them.
 
 | Folder | Content | Needed? |
 |---|---|---|
