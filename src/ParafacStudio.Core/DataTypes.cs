@@ -212,6 +212,8 @@ public sealed class Settings
     public bool Sensitivity { get; set; } = true;
     /// <summary>Changes how samples are divided into the four groups. Repeat with other numbers to test the result.</summary>
     public int SplitSeed { get; set; } = 20;
+    /// <summary>How many other ways to divide the samples are tried before a model is recommended. With only a few, an unstable model still passes often by luck.</summary>
+    public int SplitRepeats { get; set; } = 19;
     /// <summary>An extra component must remove at least this percentage of the variation that was left.</summary>
     public double MinGain { get; set; } = 10;
     /// <summary>Two components that are more alike than this count as twins.</summary>
@@ -229,7 +231,7 @@ public sealed class Settings
             ("Absorbance baseline from (nm)", AbsBaseFrom, 300, 1100), ("Absorbance baseline to (nm)", AbsBaseTo, 300, 1100), ("Index window (nm)", IndexWindow, 0, 20), ("Lowest R2 of a slope", MinSlopeR2, 0, 1),
             ("Raman peak: excitation (nm)", RamanEx, 150, 1200), ("Raman peak: from (nm)", RamanFrom, 150, 1200), ("Raman peak: to (nm)", RamanTo, 150, 1200), ("Components from", MinComponents, 1, 8), ("Components to", MaxComponents, 1, 8),
             ("Random starts", Starts, 1, 1000), ("Maximum iterations", MaxIterations, 1, 1000000), ("Convergence limit", Tolerance, 1e-15, 0.1), ("Bootstrap runs", StabilityRuns, 0, 10000), ("Lowest core consistency (%)", MinCoreConsistency, 0, 100),
-            ("Split-half tests to pass", MinSplitsPassed, 0, 3), ("Split-half similarity", MatchThreshold, 0, 1), ("Random starts per half", SplitStarts, 1, 1000), ("Lowest gain per component (%)", MinGain, 0, 100), ("Twin components from", MaxTwinSimilarity, 0, 1),
+            ("Split-half tests to pass", MinSplitsPassed, 0, 3), ("Split-half similarity", MatchThreshold, 0, 1), ("Random starts per half", SplitStarts, 1, 1000), ("Extra splits to try", SplitRepeats, 0, 50), ("Lowest gain per component (%)", MinGain, 0, 100), ("Twin components from", MaxTwinSimilarity, 0, 1),
         ];
         foreach (var (name, value, low, high) in limits) if (!(value >= low && value <= high)) return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} is {value}. Enter a number from {low} to {high}.");
         foreach (var (name, from, to) in new[] { ("Excitation", ExMin, ExMax), ("Emission", EmMin, EmMax), ("Raman peak", RamanFrom, RamanTo), ("Absorbance baseline", AbsBaseFrom, AbsBaseTo) }) if (from >= to) return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}: the lower limit ({from} nm) must be below the upper limit ({to} nm).");

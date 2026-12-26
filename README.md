@@ -6,15 +6,16 @@
 
 **From raw fluorescence EEMs to a validated PARAFAC model and a full report, step by step.**
 
-A free Windows app for researchers who work with excitation-emission matrices (EEMs).<br>
+A free app for Windows and Mac, for researchers who work with excitation-emission matrices (EEMs).<br>
 No programming, no MATLAB licence, no internet connection needed.
 
 [![Release](https://img.shields.io/github/v/release/monika-sciencegirl/parafac-studio?label=release&color=1b64be)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest)
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-1b64be)
+![Mac](https://img.shields.io/badge/macOS-15%20or%20newer-1b64be)
 ![.NET](https://img.shields.io/badge/.NET-10-6a4ce2)
 [![Licence](https://img.shields.io/badge/licence-MIT-0a7d1c)](LICENSE)
 
-### [⬇ Download for Windows (.exe)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe)
+### [⬇ Download for Windows (.exe)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe) · [⬇ Download for Mac (.dmg)](https://github.com/monika-sciencegirl/parafac-studio/releases/download/mac-v1.3.1/PARAFAC_Studio_Mac.dmg)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/components_dark.png">
@@ -100,7 +101,7 @@ A value that is too weak to trust is left empty or gets a remark.
 - Searchable help for every step, setting and index (the **?** in the menu, or F1)
 - A practice project with fully synthetic data, made by the app from mathematical formulas, with a known answer
 
-## Install
+## Install on Windows
 
 1. Download [`PARAFAC_Studio_Setup.exe`](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe) (73 MB). All versions are on the [releases page](https://github.com/monika-sciencegirl/parafac-studio/releases).
 2. Open it. If Windows shows a blue window, see [the Windows warning](#windows-protected-your-pc) below.
@@ -122,6 +123,13 @@ When you open the Setup file, Microsoft Defender SmartScreen may show a blue win
 > ```powershell
 > Get-FileHash .\PARAFAC_Studio_Setup.exe
 > ```
+
+## Install on a Mac
+
+1. Download [`PARAFAC_Studio_Mac.dmg`](https://github.com/monika-sciencegirl/parafac-studio/releases/download/mac-v1.3.1/PARAFAC_Studio_Mac.dmg) (34 MB) and open it.
+2. Drag **PARAFAC Studio** to the **Applications** folder, and open it from there.
+
+You need a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. The app is signed and notarized by Apple. It has two additions that the Windows app gets with its next version: split-half tests repeated with other splits, and RMSE for models and samples. So the two apps can suggest a different number of components for now.
 
 ## First analysis in five minutes
 
@@ -154,7 +162,7 @@ parafac selftest                         # check that the program works here
 
 ## Build from source
 
-You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The code uses no outside packages.
+For the Windows app, you need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The code uses no outside packages.
 
 ```powershell
 git clone https://github.com/monika-sciencegirl/parafac-studio.git
@@ -163,12 +171,15 @@ dotnet run --project src/ParafacStudio.App             # start the app
 dotnet run --project src/ParafacStudio.Cli -- selftest # run the tests
 ```
 
+For the Mac app, see [`mac/README.md`](mac/README.md).
+
 To build, test and install in one go, run `.\setup.ps1`. Add `-MakeInstaller` to make the Setup file too.
 
 | Folder | Content |
 |---|---|
 | `src/ParafacStudio.Core` | Reading files, corrections, PARAFAC, validation, indices, charts and reports |
 | `src/ParafacStudio.App` | The Windows app |
+| `mac`, `src/ParafacStudio.Bridge` | The Mac app, and the program that connects it to the calculations |
 | `src/ParafacStudio.Cli` | The `parafac` command and the self-test |
 | `assets` | Logo and installer pictures |
 

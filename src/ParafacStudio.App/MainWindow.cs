@@ -309,7 +309,7 @@ public sealed class MainWindow : Window
     void ShowModel()
     {
         Head("Find components"); SettingsPanel(["MinComponents", "MaxComponents", "Starts", "MaxIterations", "Tolerance", "StabilityRuns"]);
-        SettingsPanel(["RequireCore", "MinCoreConsistency", "MinSplitsPassed", "MatchThreshold", "SplitBy", "SplitStarts", "SplitSeed", "MinGain", "MaxTwinSimilarity"], "Rules for the tests");
+        SettingsPanel(["RequireCore", "MinCoreConsistency", "MinSplitsPassed", "MatchThreshold", "SplitBy", "SplitStarts", "SplitSeed", "SplitRepeats", "MinGain", "MaxTwinSimilarity"], "Rules for the tests");
         Row(MakeButton("Fit and test all", Fit, flow!.Models.Count == 0)); Findings(flow.Model); if (!flow.Model.Done) return;
         body.Children.Add(new FigureView(w => Charts.Diagnostics(flow.Models, flow.Selected!.R, project!.Settings, Charts.Across(w, 310)))); TestTable();
         var pick = new WrapPanel(); pick.Children.Add(new TextBlock { Text = "Use the model with  ", VerticalAlignment = VerticalAlignment.Center });
@@ -321,18 +321,20 @@ public sealed class MainWindow : Window
     /// <summary>Every test result for every number of components, side by side.</summary>
     void TestTable()
     {
-        var o = project!.Settings; var table = new Grid(); int cell = 0; foreach (int part in new[] { 80, 76, 46, 88, 66, 66, 66, 66 }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
-        void Cell(string text, bool head = false, Brush? color = null) { if (cell % 8 == 0) table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); var t = new TextBlock { Text = text, FontSize = 12.5, Foreground = color ?? (head ? Soft : Ink), FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 4, 4) }; Grid.SetRow(t, cell / 8); Grid.SetColumn(t, cell++ % 8); table.Children.Add(t); }
-        foreach (var h in new[] { "Components", "Explained %", "Gain %", "Core consistency %", "AB vs CD", "AC vs BD", "AD vs BC", "Twin similarity" }) Cell(h, true);
+        var o = project!.Settings; var table = new Grid(); int cell = 0; foreach (int part in new[] { 80, 76, 46, 88, 66, 66, 66, 66, 66 }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
+        void Cell(string text, bool head = false, Brush? color = null) { if (cell % 9 == 0) table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); var t = new TextBlock { Text = text, FontSize = 12.5, Foreground = color ?? (head ? Soft : Ink), FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 4, 4) }; Grid.SetRow(t, cell / 9); Grid.SetColumn(t, cell++ % 9); table.Children.Add(t); }
+        foreach (var h in new[] { "Components", "Explained %", "Gain %", "Core consistency %", "AB vs CD", "AC vs BD", "AD vs BC", "Splits passed", "Twin similarity" }) Cell(h, true);
         Brush good = Sign(Status.Good).Color, bad = Sign(Status.Blocked).Color;
         foreach (var m in flow!.Models)
         {
             Cell(m.R + (m == flow.Selected ? "  (chosen)" : "")); Cell($"{m.Explained:0.000}"); Cell(double.IsNaN(m.Gain) ? "" : $"{m.Gain:0.0}");
             Cell(m.CoreConsistency < 0 ? "below 0" : $"{m.CoreConsistency:0.0}", false, m.CoreConsistency >= o.MinCoreConsistency ? good : bad);
             for (int i = 0; i < 3; i++) { if (i < m.Splits.Count) { var s = m.Splits[i]; Cell($"{Math.Min(s.MinEx, s.MinEm):0.000} {(s.Passed ? "✓" : "✕")}", false, s.Passed ? good : bad); } else Cell("not possible"); }
+            if (m.Divisions > 1) Cell($"{m.DivisionsPassed(3)} of {m.Divisions}", false, m.Holds(3) ? good : bad); else Cell("–");
             Cell($"{m.MaxSimilarity:0.00}", false, m.MaxSimilarity < o.MaxTwinSimilarity ? good : bad);
         }
-        var limit = new Grid { Margin = new Thickness(0, 4, 0, 14) }; limit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 980 }); limit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.0001, GridUnitType.Star) }); limit.Children.Add(table); body.Children.Add(limit); body.Children.Add(Say($"Split-half shows the lowest similarity of any component between two halves. {o.MatchThreshold:0.00} or more passes. Twin similarity is the highest similarity between two components of one model.", 13, Soft));
+        var limit = new Grid { Margin = new Thickness(0, 4, 0, 14) }; limit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 980 }); limit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.0001, GridUnitType.Star) }); limit.Children.Add(table); body.Children.Add(limit); body.Children.Add(Say($"Split-half shows the lowest similarity of any component between two halves. {o.MatchThreshold:0.00} or more passes. Splits passed counts the ways to divide the samples in which all three tests passed. Twin similarity is the highest similarity between two components of one model.", 13, Soft));
+        body.Children.Add(Say("Error of each model", 16, Ink, true, 14)); body.Children.Add(Say(Core.Validation.ErrorNote, 13, Soft)); Table(Core.Validation.ErrorHead(flow.Unit), Core.Validation.ErrorRows(flow.Models), 240, 110);
     }
 
     // ------------------------------------------------------------ 5 validate
@@ -346,6 +348,7 @@ public sealed class MainWindow : Window
         if (m.Halves.Count > 0) { body.Children.Add(Say("Split halves", 16, Ink, true, 14)); body.Children.Add(new FigureView(w => Charts.SplitOverlay(flow.Data, m, Charts.Across(w, 310)))); }
         body.Children.Add(Say("Residual of each sample", 16, Ink, true, 14)); body.Children.Add(Say("The residual should look like noise. A red peak means signal that no component describes. The sample with the poorest fit is shown first.", 13, Soft));
         SampleViewer(i => w => Charts.Residual(flow.Data, m, i, flow.Samples[i].Final, Charts.Across(w, 310)), Array.IndexOf(m.RelativeError, m.RelativeError.Max()));
+        body.Children.Add(Say("Error of each sample", 16, Ink, true, 14)); body.Children.Add(Say("The poorest fit comes first.", 13, Soft)); Table(Core.Validation.SampleHead(flow.Unit), Core.Validation.SampleRows(flow.Data, m), 300, 360);
         body.Children.Add(Say("Influence of each wavelength", 16, Ink, true, 14)); body.Children.Add(new FigureView(w => Charts.Wavelengths(flow.Data, flow.Models, m, Charts.Across(w, 480, 2))));
         if (flow.Sensitivity.Count > 0) { body.Children.Add(Say("Sensitivity to the correction choices", 16, Ink, true, 14)); body.Children.Add(Say("Similarity of each component after one choice was changed. 0.95 or more is safe.", 13, Soft)); Table(["Change", .. Enumerable.Range(1, m.R).Select(f => "C" + f), "Explained %"], flow.Sensitivity.Select(q => (string[])[q.Change, .. q.Tcc.Select(v => v.ToString("0.000")), q.Explained.ToString("0.00")]), 300, 360); }
         if (flow.Outliers.Count > 0) Row(MakeButton("Leave out flagged samples and run again", () =>
