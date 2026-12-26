@@ -115,6 +115,27 @@ public static class Plot3D
         double a = Number(from) ?? lo, b = Number(to) ?? hi; return b > a ? (a, b) : (lo, hi);
     }
 
+    static double Highest(Eem data)
+    {
+        double max = data.F.Cast<double>().Where(double.IsFinite).DefaultIfEmpty(1).Max(), top = Charts.Top(data);
+        // A lone scatter spike should not flatten everything else.
+        return max < 1.5 * top ? max : top;
+    }
+
+    /// <summary>What Make uses for the axis values that are left empty, so that an app can show it.</summary>
+    public static Dictionary<string, double> Automatic(Eem data, PlotStyle s)
+    {
+        if (s.FillGaps) data = Fill(data);
+        double top = Highest(data); if (top <= 0 || s.ScaleToOne) top = 1;
+        double Step(string from, string to, double lo, double hi, int about) { var (a, b) = Range(from, to, lo, hi); var t = Charts.Ticks(a, b, about); return t.Length > 1 ? t[1] - t[0] : 0; }
+        return new()
+        {
+            ["ExFrom"] = data.Ex[0], ["ExTo"] = data.Ex[^1], ["ExTick"] = Step(s.ExFrom, s.ExTo, data.Ex[0], data.Ex[^1], 5),
+            ["EmFrom"] = data.Em[0], ["EmTo"] = data.Em[^1], ["EmTick"] = Step(s.EmFrom, s.EmTo, data.Em[0], data.Em[^1], 5),
+            ["ZFrom"] = 0, ["ZTo"] = top, ["ZTick"] = Step(s.ZFrom, s.ZTo, 0, top, 4)
+        };
+    }
+
     /// <summary>Close gaps between measured points with straight lines along emission. The corner below the first Rayleigh line stays empty.</summary>
     public static Eem Fill(Eem e)
     {
@@ -135,9 +156,7 @@ public static class Plot3D
         double fTitle = Within(s.TitleSize, 1, 72) * pt, fAxis = Within(s.AxisTitleSize, 1, 72) * pt, fTick = Within(s.TickSize, 1, 72) * pt, wAxis = Within(s.AxisWidth, 0, 20) * pt;
         string ink = Color(s.TextColor, "#000000"), axis = Color(s.AxisColor, "#191919"), grid = Color(s.GridColor, "#d0d0d0"), back = Color(s.Background, "#ffffff"), font = s.Font.Trim() == "" ? "Arial" : s.Font.Trim();
         if (s.FillGaps) data = Fill(data);
-        double max = data.F.Cast<double>().Where(double.IsFinite).DefaultIfEmpty(1).Max(), top = Charts.Top(data);
-        // A lone scatter spike should not flatten everything else.
-        if (max < 1.5 * top) top = max;
+        double top = Highest(data);
         double unitScale = 1; if (s.ScaleToOne && top > 0) { unitScale = 1 / top; top = 1; unit = "scaled to 1"; }
         var (ex0, ex1) = Range(s.ExFrom, s.ExTo, data.Ex[0], data.Ex[^1]); var (em0, em1) = Range(s.EmFrom, s.EmTo, data.Em[0], data.Em[^1]); var (z0, z1) = Range(s.ZFrom, s.ZTo, 0, top > 0 ? top : 1);
         string Text(string t) => t.Replace("{name}", name).Replace("{unit}", unit);

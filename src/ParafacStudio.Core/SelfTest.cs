@@ -67,11 +67,11 @@ public static class SelfTest
 
         Ok(new Settings().Problem() == null && new Settings { ExMax = 450400 }.Problem()!.Contains("450400") && new Settings { EmMin = 500, EmMax = 400 }.Problem() != null && new Settings { MinComponents = 5, MaxComponents = 3 }.Problem() != null && new Settings { Tolerance = double.NaN }.Problem() != null, "Impossible settings are refused");
 
-        Corrected(Ok); Help(Ok); Odd(Ok, p);
+        Corrected(Ok); Help(Ok); Odd(Ok, p); Range(Ok, p);
 
         var w = new Workflow(p); bool ran = w.RunAll(log); Ok(ran, "The whole workflow runs");
         if (!ran) { foreach (var s in w.Steps) foreach (var f in s.Findings) log($"      {s.Name}: {f.What} {f.Next}"); return false; }
-        Ok(w.Advice!.Recommended == 4, $"Four components are recommended (got {w.Advice.Recommended?.ToString() ?? "none"})");
+        Errors(Ok, w); Lucky(Ok, w); Ok(w.Advice!.Recommended == 4, $"Four components are recommended (got {w.Advice.Recommended?.ToString() ?? "none"})");
         var late = new Workflow(p); late.RunCorrections(); int all = late.Data?.I ?? 0; var off = p.Files.First(f => f.Include && f.Kind == FileKind.Sample); off.Include = false; late.RunCorrections(); int fewer = late.Data?.I ?? 0; off.Include = true;
         Ok(all == 32 && fewer == 31, $"Steps load the data themselves and follow the ticks in the file table ({all}, then {fewer} samples)");
         var m = w.Models.First(q => q.R == 4); var real = DemoData.TrueSpectra(w.Data!); int[] map = Validation.Match(real, m.Fit); double worst = 1, err = 0;
@@ -137,6 +137,48 @@ public static class SelfTest
         ok(fresh && old && !w.Outdated(w.Correct), "Results of older settings are recognised");
         var twin = w.Samples[0].File; var again = new Workflow(new Project { Root = p.Root, Settings = p.Settings.Clone(), Files = [.. p.Files, new DataFile { Path = twin.Path, Sheet = twin.Sheet, Kind = twin.Kind, Name = twin.Name, Batch = twin.Batch, Group = twin.Group }] }); again.CheckData();
         ok(again.Samples.Count == w.Samples.Count + 1 && again.Samples.Select(q => q.Raw.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == again.Samples.Count, "Samples with equal names stay apart");
+    }
+
+    /// <summary>The errors, calculated again from the corrected EEMs and the reported amounts.</summary>
+    static void Errors(Action<bool, string> ok, Workflow w)
+    {
+        var m = w.Models.First(q => q.R == 4); var t = w.Data!; double square = 0, sum = 0, top = 0; int n = 0;
+        double[] b = [.. Enumerable.Range(0, 4).Select(f => Grid.Column(m.Fit.B, f).Max())], c = [.. Enumerable.Range(0, 4).Select(f => Grid.Column(m.Fit.C, f).Max())];
+        for (int i = 0; i < t.I; i++) for (int p = 0; p < t.P; p++)
+        {
+            double d = w.Samples[i].Final.F[t.Jp[p], t.Kp[p]]; if (!double.IsFinite(d)) continue;
+            for (int f = 0; f < 4; f++) d -= m.Fmax[i, f] * m.Fit.B[t.Jp[p], f] / b[f] * m.Fit.C[t.Kp[p], f] / c[f];
+            square += d * d; sum += Math.Abs(d); top = Math.Max(top, Math.Abs(d)); n++;
+        }
+        bool Same(double x, double y) => Math.Abs(x - y) <= 1e-6 * Math.Abs(y);
+        ok(Same(m.Rmse, Math.Sqrt(square / n)) && Same(m.Mae, sum / n) && Same(m.MaxError, top), $"RMSE, MAE and largest error match a separate calculation (RMSE {m.Rmse:G3})");
+        double Left(int r) => w.Models.First(q => q.R == r).NewRmse;
+        ok(m.NewRmse >= 0.98 * m.Rmse && Left(4) < 0.9 * Left(3) && Left(5) > 0.95 * Left(4), $"The error of left-out samples stops falling at the right number ({Left(3):G3}, {Left(4):G3}, {Left(5):G3})");
+    }
+
+    /// <summary>A model that passes the split-half tests by luck must not be suggested.</summary>
+    static void Lucky(Action<bool, string> ok, Workflow w)
+    {
+        var four = w.Models.First(m => m.R == 4); ok(four.Divisions == 20 && four.Holds(3) && w.Advice!.Recommended == 4, $"The suggested model also passes with other splits ({four.DivisionsPassed(3)} of {four.Divisions})");
+        var kept = four.MoreSplits; var firm = w.Models.First(m => m.R == 3); var (was, more) = (firm.Splits, firm.MoreSplits);
+        List<SplitTest> pass = [.. four.Splits.Select(s => s with { Passed = true })], fail = [.. four.Splits.Select(s => s with { Passed = false })];
+        firm.Splits = pass; firm.MoreSplits = [pass, pass, pass, fail]; four.MoreSplits = [pass, fail, fail, pass]; var advice = Advisor.Choose(w.Models, w.Project.Settings);
+        ok(advice.Recommended == 3 && advice.Reasons.Any(r => r.Contains("only 3 of 5")), "A model that passes in only 3 of 5 splits is not suggested, one with 4 of 5 is");
+        (firm.Splits, firm.MoreSplits, four.MoreSplits) = (was, more, kept);
+    }
+
+    /// <summary>Scan ends without data, and scans with very many points.</summary>
+    static void Range(Action<bool, string> ok, Project p)
+    {
+        var w = new Workflow(new Project { Root = p.Root, Settings = p.Settings.Clone(), Files = p.Files }); w.CheckData(); var o = w.Project.Settings;
+        bool Fine() => w.Correct.Findings.Any(f => f.What.Contains("points per scan"));
+        bool Covered() => w.Data!.Jp.Distinct().Count() == w.Data.J && w.Data.Kp.Distinct().Count() == w.Data.K;
+        w.RunCorrections(); double top = w.Data!.Em[^1]; bool plain = !Fine();
+        foreach (var s in w.Samples) for (int j = 0; j < s.Raw.Em.Length; j++) if (s.Raw.Em[j] > top - 20) for (int k = 0; k < s.Raw.Ex.Length; k++) s.Raw.F[j, k] = double.NaN;
+        bool good = true; foreach (double step in new[] { 0.0, 5 }) { o.EmStep = step; w.RunCorrections(); good &= w.Data!.Em[^1] <= top - 20 && w.Data.Em[^1] > top - 31 && Covered() && w.Samples[0].Final.Em.Length == w.Data.J; }
+        ok(good, "Wavelengths without data at the end of the scans are left out");
+        foreach (var s in w.Samples) { var e = s.Raw; s.Raw = e.Resample(e.Ex, [.. Enumerable.Range(0, (int)((e.Em[^1] - e.Em[0]) * 2) + 1).Select(q => e.Em[0] + q / 2.0)]); s.Raw.Name = e.Name; }
+        o.EmStep = 0; w.RunCorrections(); bool told = Fine(); o.EmStep = 5; w.RunCorrections(); ok(plain && told && !Fine(), "A step of 5 nm is suggested for very fine scans only");
     }
 
     /// <summary>The help must explain every setting, and the search must find things.</summary>

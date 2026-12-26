@@ -57,6 +57,7 @@ public static class Guide
         ["SplitBy"] = new("How samples are divided", "Random: by chance. Alternating: in the order of the list. WholeGroups: samples of one group stay together. That is the strictest, because the component must then appear in different groups."),
         ["SplitStarts"] = new("Random starts per half", "More starts make the split-half test more reliable, and slower."),
         ["SplitSeed"] = new("Split number (other = new split)", "Another number divides the samples in another way. A good model passes with several numbers."),
+        ["SplitRepeats"] = new("Extra splits to try (0 = off)", "Repeats the split-half tests with the samples divided in other ways. A number of components is suggested only when it passes in at least 80 % of them. With fewer than 10, an unstable model can still pass by luck."),
         ["MinGain"] = new("Lowest gain per component (%)", "How much of the remaining variation an extra component must remove. Lower it to look for minor components."),
         ["MaxTwinSimilarity"] = new("Twin components from (0-1)", "Two components more alike than this count as twins. That means one component too many."),
     };
@@ -186,6 +187,8 @@ public static class Guide
             ## Good to know
             - Interpolated cells are estimates and not measurements. Never read a peak that lies inside a bridged band, and name the bridged bands in your paper.
             - A band is only bridged where there is signal on both sides. The rest stays empty. PARAFAC can handle empty cells.
+            - Wavelengths at the ends of the scan that hold no data after the corrections are left out of the model. The correction log shows the range that is used.
+            - Some instruments store a point every 0.1 nm. Set Emission step to 5 nm for such scans. The fit is then many times faster, and the average still uses every measured point.
             """),
 
         new("indices", "Optical indices", """
@@ -212,9 +215,12 @@ public static class Guide
             7. Press Next: validate.
             ## The tests
             - Explained %: how much of the signal the model describes. It always rises with more components, so it cannot decide alone.
+            - RMSE: the typical difference between data and model, in the unit of the data. MAE is the mean difference. Both always fall with more components.
+            - RMSE of left-out samples: the spectra come from one half of the samples and are tested on the other half. If this error stops falling, the extra component does not help with new samples.
             - Gain %: how much of the remaining variation the last component removed. A small gain means that it adds little.
             - Core consistency %: how well the data follow the PARAFAC structure. It often falls sharply when there is one component too many.
             - AB vs CD, AC vs BD, AD vs BC: split-half tests. The samples are divided into four parts, and the model is fitted to different halves. A real component appears in both.
+            - Splits passed: the same tests with the samples divided in other ways. 20 of 20 is firm, and at least 80 % is needed. The app stops trying when a model can no longer reach that. A model that passes in only some of them passed by luck, and is not suggested. A dash means that this was not needed for the suggestion, or that the model already failed another test.
             - Twin similarity: two components that are almost the same mean one component too many.
             - Needles: real fluorescence is broad. A component with one sharp point is an artefact, even when every test passes. Such a model is not suggested.
             ## If no model passes
@@ -222,7 +228,7 @@ public static class Guide
             ## Range and fit
             {settings:MinComponents,MaxComponents,Starts,MaxIterations,Tolerance}
             ## Rules for the tests
-            {settings:RequireCore,MinCoreConsistency,MinSplitsPassed,MatchThreshold,SplitBy,SplitStarts,SplitSeed,MinGain,MaxTwinSimilarity}
+            {settings:RequireCore,MinCoreConsistency,MinSplitsPassed,MatchThreshold,SplitBy,SplitStarts,SplitSeed,SplitRepeats,MinGain,MaxTwinSimilarity}
             """),
 
         new("validate", "Step 5: Validate", """
@@ -235,6 +241,7 @@ public static class Guide
             - Spectra: solid lines are the model. The band around them comes from the bootstrap. A narrow band means a firm component.
             - Split halves: thin lines come from the halves, thick lines from all samples. They should lie on top of each other.
             - Influence of each sample: a sample with high leverage pulls the model towards itself. A sample with a large residual is not described well.
+            - Error of each sample: RMSE, unexplained signal and largest error. The poorest fit comes first.
             - Residual: data minus model for one sample. It should look like noise. A red peak means signal that no component describes. A red peak next to a blue trough means that components do not fit well.
             - Influence of each wavelength: leverage far above the rest marks a wavelength that steers the model. It is often noisy, or has leftover scatter.
             - Sensitivity table: similarity of each component after one correction choice was changed. 0.95 or more is safe. A lower value means that the component depends on that choice. Report it.
@@ -334,11 +341,11 @@ public static class Guide
     }
 
     /// <summary>Lines that hold every word of the question. If there are none, the lines that hold the most words. Best chapters come first.</summary>
-    public static List<(HelpTopic Topic, List<HelpLine> Lines)> Search(string question)
+    public static List<(HelpTopic Topic, List<HelpLine> Lines)> Search(string question, HelpTopic[]? topics = null)
     {
         var words = Words(question); if (words.Length == 0) return [];
         var hits = new List<(HelpTopic Topic, HelpLine Line, int Found, int Strong)>();
-        foreach (var t in Topics) foreach (var l in Lines(t))
+        foreach (var t in topics ?? Topics) foreach (var l in Lines(t))
         {
             string own = l.Label + " " + l.Text; int inLine = words.Count(w => Has(own, w)); if (inLine == 0) continue;
             string all = own + " " + l.Head + " " + t.Title; hits.Add((t, l, words.Count(w => Has(all, w)), words.Count(w => Has(l.Label, w)) + (l.Kind == '#' ? 1 : 0)));

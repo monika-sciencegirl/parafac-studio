@@ -5,6 +5,9 @@ public sealed record Advice(int? Recommended, string Strength, List<string> Reas
 /// <summary>The rules that turn test results into plain advice. Every rule is visible here, so it can be checked and changed.</summary>
 public static class Advisor
 {
+    /// <summary>Converged, no twin or needle components, and clearly better than one component fewer. Such a model is worth more split-half tests.</summary>
+    public static bool Worth(ModelResult m, Settings o) => m.Fit.Converged && m.MaxSimilarity < o.MaxTwinSimilarity && (!o.RequireCore || m.CoreConsistency >= o.MinCoreConsistency) && Validation.Needles(m.Fit).Length == 0 && (double.IsNaN(m.Gain) || m.Gain >= o.MinGain);
+
     public static Advice Choose(List<ModelResult> models, Settings o)
     {
         var why = new List<string>();
@@ -18,8 +21,8 @@ public static class Advisor
 
         if (canSplit)
         {
-            var strong = ranked.FirstOrDefault(m => m.SplitsPassed == 3 && Clean(m) && Useful(m));
-            var part = ranked.FirstOrDefault(m => m.SplitsPassed < 3 && m.SplitsPassed >= o.MinSplitsPassed && Clean(m) && Useful(m));
+            var strong = ranked.FirstOrDefault(m => m.Holds(3) && Clean(m) && Useful(m));
+            var part = ranked.FirstOrDefault(m => !m.Holds(3) && m.Holds(o.MinSplitsPassed) && Clean(m) && Useful(m));
             var pick = strong ?? part;
             if (pick == null)
             {
@@ -27,16 +30,17 @@ public static class Advisor
                 why.Add("Usual causes: too few samples, outliers, leftover scatter, or a wavelength range with much noise.");
                 return new(null, "None", why);
             }
-            why.Add($"{pick.R} components is the largest model that repeats in {pick.SplitsPassed} of 3 split-half tests.");
+            int need = strong != null ? 3 : o.MinSplitsPassed; string Tests(int n) => n >= 3 ? "all three split-half tests" : $"at least {n} of 3 split-half tests";
+            why.Add(pick.Divisions > 1 ? $"{pick.R} components is the largest model that passes {Tests(need)} reliably: in {pick.DivisionsPassed(need)} of {pick.Divisions} ways to divide the samples." : $"{pick.R} components is the largest model that repeats in {pick.SplitsPassed} of 3 split-half tests.");
             if (!double.IsNaN(pick.Gain)) why.Add($"Going from {pick.R - 1} to {pick.R} components removes {pick.Gain:0} % of the variation that was still unexplained.");
             var next = models.FirstOrDefault(m => m.R == pick.R + 1);
-            if (next != null) why.Add($"{next.R} components " + (next.SplitsPassed < Math.Max(o.MinSplitsPassed, pick.SplitsPassed) ? $"repeats in only {next.SplitsPassed} of 3 split-half tests." :
+            if (next != null) why.Add($"{next.R} components " + (next.Divisions > 1 && !next.Holds(need) ? $"passes {Tests(need)} in only {next.DivisionsPassed(need)} of {next.Divisions} ways to divide the samples." : next.SplitsPassed < Math.Max(o.MinSplitsPassed, pick.SplitsPassed) ? $"repeats in only {next.SplitsPassed} of 3 split-half tests." :
                 !next.Fit.Converged ? "did not converge." : next.MaxSimilarity >= o.MaxTwinSimilarity ? "contains two components that are almost the same." : Validation.Needles(next.Fit).Length > 0 ? "contains a needle-shaped component, which is an artefact." : !Core(next) ? $"has a core consistency of only {Math.Max(0, next.CoreConsistency):0} %." : $"removes only {next.Gain:0} % of the remaining variation."));
             else why.Add($"{pick.R} is also the highest number that was tried. Try more components before you decide.");
-            if (part != null && strong != null && part.R > strong.R) why.Add($"{part.R} components passed {part.SplitsPassed} of 3 tests. It may be right with more samples, so look at it too.");
+            if (part != null && strong != null && part.R > strong.R) why.Add($"{part.R} components passed " + (part.Divisions > 1 ? $"{Tests(o.MinSplitsPassed)} in {part.DivisionsPassed(o.MinSplitsPassed)} of {part.Divisions} ways to divide the samples." : $"{part.SplitsPassed} of 3 tests.") + " It may be right with more samples, so look at it too.");
             if (pick.CoreConsistency < o.MinCoreConsistency) why.Add($"Core consistency is low ({pick.CoreConsistency:0} %). For natural organic matter this is common with 4 or more components, so it is a caution and not a rejection. Look closely at the component spectra.");
             if (pick.Leverage.Length < 20) why.Add($"With only {pick.Leverage.Length} samples the support cannot be called strong. Aim for 20 or more.");
-            bool firm = strong != null && pick.CoreConsistency >= o.MinCoreConsistency && next != null && pick.Leverage.Length >= 20;
+            bool firm = strong != null && (pick.Divisions < 2 || pick.DivisionsPassed(3) >= 0.95 * pick.Divisions - 1e-9) && pick.CoreConsistency >= o.MinCoreConsistency && next != null && pick.Leverage.Length >= 20;
             return new(pick.R, firm ? "Strong" : "Moderate", why);
         }
 

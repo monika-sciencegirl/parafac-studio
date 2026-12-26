@@ -11,11 +11,24 @@ public sealed class ModelResult
     public double Explained, CoreConsistency, MaxSimilarity;
     public List<SplitTest> Splits = [];
     public int SplitsPassed => Splits.Count(s => s.Passed);
+    /// <summary>The same three tests, with the samples divided in other ways. Only filled for models that could be recommended.</summary>
+    public List<List<SplitTest>> MoreSplits = [];
+    /// <summary>In how many ways the samples were divided.</summary>
+    public int Divisions => Splits.Count == 0 ? 0 : 1 + MoreSplits.Count;
+    /// <summary>In how many of these ways at least this many of the three tests passed.</summary>
+    public int DivisionsPassed(int tests) => Splits.Count == 0 ? 0 : MoreSplits.Append(Splits).Count(d => d.Count(s => s.Passed) >= tests);
+    /// <summary>A result that depends on how the samples happen to be divided is not firm, so at least 80 % of the ways must agree.</summary>
+    public bool Holds(int tests) => tests <= 0 || Divisions > 0 && DivisionsPassed(tests) >= 0.8 * Divisions - 1e-9;
     /// <summary>Drop in unexplained variation compared with one component fewer, in percent.</summary>
     public double Gain = double.NaN;
     public double[,] Fmax = null!;                 // samples x components, in the units of the data
     public double[] Leverage = [], RelativeError = [];
     public double[] ExMax = [], EmMax = [];
+    /// <summary>Size of the residual in the unit of the data: root mean square, mean and largest absolute difference, and the root mean square in percent of the mean signal.</summary>
+    public double Rmse, Mae, MaxError, RmsePercent;
+    /// <summary>RMSE of samples that were left out when the spectra were fitted (from the split halves). NaN when there are none.</summary>
+    public double NewRmse = double.NaN;
+    public double[] SampleRmse = [], SampleMaxError = [];
     /// <summary>The six split halves, with components in the order of this model.</summary>
     public List<(string Name, Fit Fit)> Halves = [];
     /// <summary>Influence of each wavelength on the model, from 0 to 1.</summary>
@@ -167,7 +180,7 @@ public static class Validation
     /// Split-half analysis, S4C6T3 design: four splits, six halves, three tests.
     /// Each test compares two halves that share no sample. Similarity must reach the threshold for excitation and emission.
     /// </summary>
-    public static List<SplitTest> SplitHalf(Tensor t, int r, Settings o, CancellationToken stop = default, List<(string, Fit)>? halves = null)
+    public static List<SplitTest> SplitHalf(Tensor t, int r, Settings o, CancellationToken stop = default, List<(string, Fit)>? halves = null, List<int[]>? left = null)
     {
         if (t.I < 4 * Math.Max(2, (r + 1) / 2)) return [];      // halves would be too small to hold r components
         var rnd = new Random(o.SplitSeed); var split = new int[t.I]; var groups = t.Groups.Select((g, i) => (g, i)).GroupBy(q => q.g).ToList();
@@ -186,6 +199,8 @@ public static class Validation
         foreach (var (n, p, q, u, v) in new[] { ("AB vs CD", 0, 1, 2, 3), ("AC vs BD", 0, 2, 1, 3), ("AD vs BC", 0, 3, 1, 2) })
         {
             Fit x = Half(p, q, 100), y = Half(u, v, 200); halves?.Add((n[..2], x)); halves?.Add((n[^2..], y));
+            int[] Members(int a, int b) => [.. Enumerable.Range(0, t.I).Where(i => split[i] == a || split[i] == b)];
+            left?.Add(Members(u, v)); left?.Add(Members(p, q));      // the samples that x and y have not seen
             int[] m = Match(x, y);
             double em = Enumerable.Range(0, r).Min(f => Tcc(Grid.Column(x.B, f), Grid.Column(y.B, m[f])));
             double ex = Enumerable.Range(0, r).Min(f => Tcc(Grid.Column(x.C, f), Grid.Column(y.C, m[f])));
@@ -206,25 +221,56 @@ public static class Validation
 
         m.Fmax = new double[t.I, r]; m.RelativeError = new double[t.I]; m.Leverage = new double[t.I]; m.ErrorEx = new double[t.K]; m.ErrorEm = new double[t.J];
         m.LeverageEx = LeverageOf(fit.C); m.LeverageEm = LeverageOf(fit.B);
+        m.SampleRmse = new double[t.I]; m.SampleMaxError = new double[t.I]; double sum = 0, square = 0, signal = 0; long cells = 0;
         var inv = Invert(Parafac.Gram(fit.A, r));
         for (int i = 0; i < t.I; i++)
         {
             for (int f = 0; f < r; f++) m.Fmax[i, f] = fit.A[i, f] * t.Norm[i] * Grid.Column(fit.B, f).Max() * Grid.Column(fit.C, f).Max();
-            double e = 0, s = 0;
+            double e = 0, s = 0, norm = t.Norm[i]; int n = 0;
             for (int p = 0; p < t.P; p++)
             {
                 double v = 0; for (int f = 0; f < r; f++) v += fit.A[i, f] * fit.B[t.Jp[p], f] * fit.C[t.Kp[p], f];
                 if (t.IsHole(i * t.P + p)) continue;
                 double x = t.X[i * t.P + p]; m.ErrorEm[t.Jp[p]] += 100 * (x - v) * (x - v) / t.SumSq; m.ErrorEx[t.Kp[p]] += 100 * (x - v) * (x - v) / t.SumSq; e += (x - v) * (x - v); s += x * x;
+                double d = Math.Abs(x - v) * norm; n++; sum += d; signal += x * norm; m.SampleMaxError[i] = Math.Max(m.SampleMaxError[i], d);
             }
-            m.RelativeError[i] = s > 0 ? 100 * e / s : 0;
+            m.RelativeError[i] = s > 0 ? 100 * e / s : 0; m.SampleRmse[i] = n > 0 ? Math.Sqrt(e / n) * norm : 0; square += e * norm * norm; cells += n;
             if (inv != null) for (int f = 0; f < r; f++) for (int g = 0; g < r; g++) m.Leverage[i] += fit.A[i, f] * inv[f, g] * fit.A[i, g];
         }
-        log?.Invoke($"{r} components: split-half validation");
-        m.Splits = SplitHalf(t, r, o, stop, m.Halves);
+        m.Rmse = Math.Sqrt(square / cells); m.Mae = sum / cells; m.MaxError = m.SampleMaxError.Max(); m.RmsePercent = signal > 0 ? 100 * m.Rmse / (signal / cells) : double.NaN;
+        log?.Invoke($"{r} components: split-half validation"); var left = new List<int[]>();
+        m.Splits = SplitHalf(t, r, o, stop, m.Halves, left);
+        if (left.Count > 0) m.NewRmse = RmseOf(t, m.Halves.Zip(left, (h, i) => (h.Fit, i)));
         m.Halves = [.. m.Halves.Select(h => (h.Name, Align(m.Fit, h.Fit)))];
         return m;
     }
+
+    /// <summary>How well spectra describe samples that were not used to find them. Only the amounts are fitted.</summary>
+    static double RmseOf(Tensor t, IEnumerable<(Fit Fit, int[] Samples)> parts)
+    {
+        double square = 0; long cells = 0;
+        foreach (var (fit, samples) in parts)
+            foreach (int i in samples)
+            {
+                var a = Parafac.Project(t, i, fit.B, fit.C);
+                for (int p = 0; p < t.P; p++)
+                {
+                    if (t.IsHole(i * t.P + p)) continue;
+                    double v = t.X[i * t.P + p]; for (int f = 0; f < fit.R; f++) v -= a[f] * fit.B[t.Jp[p], f] * fit.C[t.Kp[p], f];
+                    v *= t.Norm[i]; square += v * v; cells++;
+                }
+            }
+        return Math.Sqrt(square / cells);
+    }
+
+    // The same tables are shown in both apps and in the report.
+    static string Short(double v) => double.IsFinite(v) ? v.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) : "–";
+    static string Percent(double v) => double.IsFinite(v) ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "–";
+    public static string[] ErrorHead(string unit) => ["Components", $"RMSE ({unit})", "RMSE, % of mean signal", $"RMSE of left-out samples ({unit})", $"Mean error, MAE ({unit})", $"Largest error ({unit})"];
+    public static IEnumerable<string[]> ErrorRows(IEnumerable<ModelResult> models) => models.Select(m => new[] { m.R.ToString(), Short(m.Rmse), Percent(m.RmsePercent), Short(m.NewRmse), Short(m.Mae), Short(m.MaxError) });
+    public static string[] SampleHead(string unit) => ["Sample", $"RMSE ({unit})", "Unexplained %", $"Largest error ({unit})", "Leverage"];
+    public static IEnumerable<string[]> SampleRows(Tensor t, ModelResult m) => Enumerable.Range(0, t.I).OrderByDescending(i => m.RelativeError[i]).Select(i => new[] { t.Names[i], Short(m.SampleRmse[i]), Percent(m.RelativeError[i]), Short(m.SampleMaxError[i]), Short(m.Leverage[i]) });
+    public const string ErrorNote = "Smaller is better. RMSE is the typical difference between data and model. It always falls with more components, so it cannot choose the number alone. For left-out samples, the spectra come from the other half of the samples. If that error stops falling or is much larger than the RMSE, the extra component does not help with new samples.";
 
     static double[] LeverageOf(double[,] s)
     {
