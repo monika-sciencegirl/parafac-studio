@@ -48,6 +48,8 @@ public sealed class MainWindow : Window
         root.Children.Add(bottom); root.Children.Add(left); root.Children.Add(scroll); Content = root;
         AllowDrop = true; Drop += (_, e) => { if (running == null && e.Data.GetData(DataFormats.FileDrop) is string[] f) AddPaths(f, null); };
         Closing += (_, _) => { running?.Cancel(); Save(); };
+        // A click that nothing else has used, such as one on an empty part, takes the cursor out of a box. The box then keeps its value.
+        MouseLeftButtonDown += (_, _) => { if (System.Windows.Input.Keyboard.FocusedElement is TextBox) scroll.Focus(); };
         KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.F1) { e.Handled = true; Help(page); } if (e.Key == System.Windows.Input.Key.F9) { e.Handled = true; Dress(Theme.Dark ? Look.Light : Look.Dark); } };
         // Follow Windows when it changes between day and night, as long as the user has not chosen a look.
         UserPreferenceChangedEventHandler follow = (_, _) => Dispatcher.BeginInvoke(() => { if (Theme.Refresh()) Dress(null); }); SystemEvents.UserPreferenceChanged += follow; Closed += (_, _) => SystemEvents.UserPreferenceChanged -= follow;
@@ -91,12 +93,16 @@ public sealed class MainWindow : Window
         if (page is >= 1 and not 6 and not 8 && flow != null && flow.Steps.Skip(1).Take(page is 5 or 7 ? 5 : page == 9 ? 2 : page).Any(flow.Outdated)) body.Children.Add(new Border { Background = Theme.NoteBack, BorderBrush = Theme.NoteLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 8, 12, 2), Margin = new Thickness(0, 0, 0, 10), MaxWidth = 960, HorizontalAlignment = HorizontalAlignment.Left, Child = Say("The files or settings were changed after the last run. What you see here belongs to the old ones. Run this step again, or press Run everything on the Project page.") });
     }
 
+    /// <summary>The title of a column with a fixed width. It takes a second line where it needs one.</summary>
+    static readonly DataTemplate LongHead = MakeLongHead();
+    static DataTemplate MakeLongHead() { var t = new FrameworkElementFactory(typeof(TextBlock)); t.SetBinding(TextBlock.TextProperty, new Binding()); t.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap); return new DataTemplate { VisualTree = t }; }
+
     /// <summary>A table that can be scrolled and copied.</summary>
     void Table(string[] head, IEnumerable<string[]> rows, double high = 360, params double[] widths)
     {
         var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, CanUserSortColumns = false, SelectionUnit = DataGridSelectionUnit.CellOrRowHeader, ClipboardCopyMode = DataGridClipboardCopyMode.IncludeHeader, ItemsSource = rows.ToList(), MaxHeight = high, MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 12), HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, HorizontalGridLinesBrush = Theme.Hair, FontSize = 13 };
         var wrap = new Style(typeof(TextBlock)); wrap.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap)); wrap.Setters.Add(new Setter(MarginProperty, new Thickness(4, 3, 8, 3)));
-        for (int i = 0; i < head.Length; i++) { var c = new DataGridTextColumn { Header = head[i], Binding = new Binding($"[{i}]") { Mode = BindingMode.OneWay }, ElementStyle = wrap }; if (i < widths.Length) c.Width = widths[i]; grid.Columns.Add(c); }
+        for (int i = 0; i < head.Length; i++) { var c = new DataGridTextColumn { Header = head[i], Binding = new Binding($"[{i}]") { Mode = BindingMode.OneWay }, ElementStyle = wrap }; if (i < widths.Length) { c.Width = widths[i]; c.HeaderTemplate = LongHead; } grid.Columns.Add(c); }
         if (head.Length > 6) grid.FrozenColumnCount = 1; PassWheel(grid); body.Children.Add(grid);
     }
 
@@ -248,11 +254,16 @@ public sealed class MainWindow : Window
     }
 
     // ------------------------------------------------------------ settings
+    /// <summary>Settings side by side. Where three columns are too narrow for the labels, there are two.</summary>
+    sealed class Fields(int most) : UniformGrid
+    {
+        protected override Size MeasureOverride(Size room) { int n = room.Width < 720 ? Math.Min(most, 2) : most; if (Columns != n) Columns = n; return base.MeasureOverride(room); }
+    }
     void SettingsPanel(string[] names, string title = "", int columns = 3) { if (title != "") body.Children.Add(Say(title, 16, Ink, true, 10)); SettingsPanel([.. names.Select(n => (n, Guide.Settings[n].Label))], null, null, columns); }
     void SettingsPanel((string Property, string Label)[] items, object? of = null, Panel? into = null, int columns = 3)
     {
         of ??= project!.Settings;
-        var grid = new UniformGrid { Columns = columns, MaxWidth = 960, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 6) };
+        var grid = new Fields(columns) { MaxWidth = 960, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 6) };
         foreach (var (name, label) in items)
         {
             var type = of.GetType().GetProperty(name)!.PropertyType; bool yes = type == typeof(bool); var bind = new Binding(name) { Source = of, Mode = BindingMode.TwoWay, UpdateSourceTrigger = yes || type.IsEnum ? UpdateSourceTrigger.PropertyChanged : UpdateSourceTrigger.LostFocus, NotifyOnSourceUpdated = true };
@@ -261,7 +272,7 @@ public sealed class MainWindow : Window
             Control box;
             if (type.IsEnum) { var words = Enum.GetValues(type).Cast<object>().Select(v => new KeyValuePair<object, string>(v, Guide.Word(v))).ToList(); var c = new ComboBox { Width = words.Any(w => w.Value.Length > 14) ? 185 : 120, ItemsSource = words, DisplayMemberPath = "Value", SelectedValuePath = "Key" }; c.SetBinding(Selector.SelectedValueProperty, bind); box = c; }
             else if (name == "Font") { var c = new ComboBox { Width = 120, IsEditable = true, ItemsSource = new[] { "Arial", "Times New Roman", "Calibri", "Cambria", "Segoe UI", "Verdana", "Georgia" } }; c.SetBinding(ComboBox.TextProperty, bind); box = c; }
-            else { var c = new TextBox { Width = type == typeof(string) && !name.EndsWith("From") && !name.EndsWith("To") && !name.EndsWith("Tick") ? 120 : 70, Padding = new Thickness(4, 3, 4, 3) }; c.SetBinding(TextBox.TextProperty, bind); c.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) c.GetBindingExpression(TextBox.TextProperty)?.UpdateSource(); }; box = c; }
+            else { var c = new TextBox { Width = type != typeof(string) ? 70 : OnAxis(name) ? 104 : 120, Padding = new Thickness(4, 3, 4, 3) }; c.SetBinding(TextBox.TextProperty, bind); c.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) c.GetBindingExpression(TextBox.TextProperty)?.UpdateSource(); }; box = c; }
             System.Windows.Automation.AutomationProperties.SetName(box, label); box.VerticalAlignment = VerticalAlignment.Center; var p = new DockPanel { Margin = new Thickness(0, 4, 24, 4), ToolTip = tip, Background = Brushes.Transparent }; DockPanel.SetDock(box, Dock.Right); p.Children.Add(box); p.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) }); grid.Children.Add(p);
         }
         (into ?? body).Children.Add(grid);
@@ -321,7 +332,7 @@ public sealed class MainWindow : Window
     /// <summary>Every test result for every number of components, side by side.</summary>
     void TestTable()
     {
-        var o = project!.Settings; var table = new Grid(); int cell = 0; foreach (int part in new[] { 80, 76, 46, 88, 66, 66, 66, 66, 66 }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
+        var o = project!.Settings; var table = new Grid(); int cell = 0; foreach (int part in new[] { 90, 74, 46, 84, 66, 66, 66, 66, 68 }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
         void Cell(string text, bool head = false, Brush? color = null) { if (cell % 9 == 0) table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); var t = new TextBlock { Text = text, FontSize = 12.5, Foreground = color ?? (head ? Soft : Ink), FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 4, 4) }; Grid.SetRow(t, cell / 9); Grid.SetColumn(t, cell++ % 9); table.Children.Add(t); }
         foreach (var h in new[] { "Components", "Explained %", "Gain %", "Core consistency %", "AB vs CD", "AC vs BD", "AD vs BC", "Splits passed", "Twin similarity" }) Cell(h, true);
         Brush good = Sign(Status.Good).Color, bad = Sign(Status.Blocked).Color;
@@ -334,7 +345,7 @@ public sealed class MainWindow : Window
             Cell($"{m.MaxSimilarity:0.00}", false, m.MaxSimilarity < o.MaxTwinSimilarity ? good : bad);
         }
         var limit = new Grid { Margin = new Thickness(0, 4, 0, 14) }; limit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 980 }); limit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.0001, GridUnitType.Star) }); limit.Children.Add(table); body.Children.Add(limit); body.Children.Add(Say($"Split-half shows the lowest similarity of any component between two halves. {o.MatchThreshold:0.00} or more passes. Splits passed counts the ways to divide the samples in which all three tests passed. Twin similarity is the highest similarity between two components of one model.", 13, Soft));
-        body.Children.Add(Say("Error of each model", 16, Ink, true, 14)); body.Children.Add(Say(Core.Validation.ErrorNote, 13, Soft)); Table(Core.Validation.ErrorHead(flow.Unit), Core.Validation.ErrorRows(flow.Models), 240, 110);
+        body.Children.Add(Say("Error of each model", 16, Ink, true, 14)); body.Children.Add(Say(Core.Validation.ErrorNote, 13, Soft)); Table(Core.Validation.ErrorHead(flow.Unit), Core.Validation.ErrorRows(flow.Models), 300, 88, 76, 104, 122, 96, 88);
     }
 
     // ------------------------------------------------------------ 5 validate
@@ -348,7 +359,7 @@ public sealed class MainWindow : Window
         if (m.Halves.Count > 0) { body.Children.Add(Say("Split halves", 16, Ink, true, 14)); body.Children.Add(new FigureView(w => Charts.SplitOverlay(flow.Data, m, Charts.Across(w, 310)))); }
         body.Children.Add(Say("Residual of each sample", 16, Ink, true, 14)); body.Children.Add(Say("The residual should look like noise. A red peak means signal that no component describes. The sample with the poorest fit is shown first.", 13, Soft));
         SampleViewer(i => w => Charts.Residual(flow.Data, m, i, flow.Samples[i].Final, Charts.Across(w, 310)), Array.IndexOf(m.RelativeError, m.RelativeError.Max()));
-        body.Children.Add(Say("Error of each sample", 16, Ink, true, 14)); body.Children.Add(Say("The poorest fit comes first.", 13, Soft)); Table(Core.Validation.SampleHead(flow.Unit), Core.Validation.SampleRows(flow.Data, m), 300, 360);
+        body.Children.Add(Say("Error of each sample", 16, Ink, true, 14)); body.Children.Add(Say("The poorest fit comes first.", 13, Soft)); Table(Core.Validation.SampleHead(flow.Unit), Core.Validation.SampleRows(flow.Data, m), 300, 170, 88, 104, 112, 78);
         body.Children.Add(Say("Influence of each wavelength", 16, Ink, true, 14)); body.Children.Add(new FigureView(w => Charts.Wavelengths(flow.Data, flow.Models, m, Charts.Across(w, 480, 2))));
         if (flow.Sensitivity.Count > 0) { body.Children.Add(Say("Sensitivity to the correction choices", 16, Ink, true, 14)); body.Children.Add(Say("Similarity of each component after one choice was changed. 0.95 or more is safe.", 13, Soft)); Table(["Change", .. Enumerable.Range(1, m.R).Select(f => "C" + f), "Explained %"], flow.Sensitivity.Select(q => (string[])[q.Change, .. q.Tcc.Select(v => v.ToString("0.000")), q.Explained.ToString("0.00")]), 300, 360); }
         if (flow.Outliers.Count > 0) Row(MakeButton("Leave out flagged samples and run again", () =>
@@ -398,6 +409,16 @@ public sealed class MainWindow : Window
     }
 
     // ------------------------------------------------------------ 3D and publication figures
+    static bool OnAxis(string name) => name.EndsWith("From") || name.EndsWith("To") || name.EndsWith("Tick");
+    /// <summary>Grey words in an empty box. They lie on top of it, so they are never read or saved as a value.</summary>
+    static TextBlock Hint(TextBox box)
+    {
+        var line = (DockPanel)box.Parent; int at = line.Children.IndexOf(box); line.Children.Remove(box);
+        var hint = new TextBlock { Foreground = Soft, FontSize = 12.5, Margin = new Thickness(7, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, IsHitTestVisible = false };
+        var field = new Grid { VerticalAlignment = VerticalAlignment.Center }; field.Children.Add(box); field.Children.Add(hint); DockPanel.SetDock(field, Dock.Right); line.Children.Insert(at, field);
+        void Look() => hint.Visibility = box.Text == "" ? Visibility.Visible : Visibility.Collapsed; box.TextChanged += (_, _) => Look(); Look(); return hint;
+    }
+
     int figureSource, figurePick;
     void ShowFigures()
     {
@@ -407,7 +428,7 @@ public sealed class MainWindow : Window
         if (flow.Correct.Done) { sources.Add(("Samples, used in the model", flow.Unit, () => [.. flow.Samples.Select(s => (s.Raw.Name, s.Final))])); sources.Add(("Samples, corrected", flow.Unit, () => [.. flow.Samples.Select(s => (s.Raw.Name, s.Full))])); }
         if (flow.Samples.Count > 0) sources.Add(("Samples, raw data", "a.u.", () => [.. flow.Samples.Select(s => (s.Raw.Name, s.Raw))]));
         if (sources.Count == 0) { body.Children.Add(Say("There is nothing to draw yet. Check the data first, or run everything to see the components too.", 14, Soft)); Row(MakeButton("Check data", () => Work("Reading files", (_, _) => { flow.CheckFiles(); if (flow.Files.Status != Status.Blocked) flow.CheckData(); }, 7), true), MakeButton("Run everything", RunAll)); return; }
-        body.Children.Add(Say("Drag the 3D picture with the mouse to turn it. Empty boxes are automatic. {name} and {unit} are filled in for you. Colours: #rrggbb or a simple name such as red.", 14, Soft));
+        body.Children.Add(Say("Drag the 3D picture with the mouse to turn it. An empty axis box is automatic, and shows the value that is used in grey. {name} and {unit} are filled in for you. Colours: #rrggbb or a simple name such as red.", 14, Soft));
 
         var style = project!.Plot; figureSource = Math.Clamp(figureSource, 0, sources.Count - 1); var items = sources[figureSource].Items();
         var from = new ComboBox { ItemsSource = sources.Select(q => q.Name).ToList(), SelectedIndex = figureSource, MinWidth = 200, Margin = new Thickness(0, 0, 10, 8) }; var pick = new ComboBox { MinWidth = 160, Margin = new Thickness(0, 0, 10, 8) };
@@ -415,12 +436,14 @@ public sealed class MainWindow : Window
         var place = new Border { Background = Brushes.White, BorderBrush = Theme.Hair, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.SizeAll }; body.Children.Add(place);
 
         Figure Current(int i, PlotStyle s) => Plot3D.Make(items[i].Data, items[i].Name, sources[figureSource].Unit, s);
-        bool turning = false; List<TextBox> boxes = [];
+        bool turning = false; List<TextBox> boxes = []; Dictionary<string, TextBlock> hints = [];
         void Draw()
         {
             if (pick.SelectedIndex < 0) return; figurePick = pick.SelectedIndex; var s = style;
             if (turning) { s = style.Clone(); s.Detail = Math.Min(s.Detail, 35); }
             try { place.Child = new FigureView(Current(figurePick, s)) { Paper = true, Margin = new Thickness(0) }; } catch (Exception e) { status.Text = "The figure could not be drawn: " + e.Message; }
+            if (turning) return; var used = Plot3D.Automatic(items[figurePick].Data, style);
+            foreach (var (name, hint) in hints) hint.Text = used[name] != 0 || !name.EndsWith("Tick") ? $"{used[name]:0.####} (auto)" : "auto";
         }
         void Fill() { pick.ItemsSource = items.Select(q => q.Name).ToList(); pick.SelectedIndex = Math.Clamp(figurePick, 0, items.Count - 1); }
         pick.SelectionChanged += (_, _) => Draw(); from.SelectionChanged += (_, _) => { figureSource = from.SelectedIndex; figurePick = 0; items = sources[figureSource].Items(); Fill(); Draw(); };
@@ -446,7 +469,11 @@ public sealed class MainWindow : Window
         {
             var inside = new StackPanel(); SettingsPanel(rows, style, inside); body.Children.Add(new Expander { Header = name, IsExpanded = open, Content = inside, FontWeight = FontWeights.Normal, Margin = new Thickness(0, 4, 0, 4) });
             inside.AddHandler(Binding.SourceUpdatedEvent, new EventHandler<DataTransferEventArgs>((_, _) => Draw()));
-            foreach (var b in inside.Children.OfType<UniformGrid>().SelectMany(g => g.Children.OfType<DockPanel>()).SelectMany(p => p.Children.OfType<TextBox>())) boxes.Add(b);
+            foreach (var b in inside.Children.OfType<UniformGrid>().SelectMany(g => g.Children.OfType<DockPanel>()).SelectMany(p => p.Children.OfType<TextBox>()).ToList())
+            {
+                boxes.Add(b); string of = b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path;
+                if (OnAxis(of)) hints[of] = Hint(b); else if (of.EndsWith("Title")) Hint(b).Text = "No title";
+            }
         }
         Part("Type and view", true, ("Kind", "Type"), ("Rotation", "Rotation (degrees)"), ("Tilt", "Tilt (5-85 degrees)"), ("Height", "Height of the peaks"), ("Zoom", "Zoom"), ("ScaleToOne", "Scale highest value to 1"));
         Part("Size and resolution", true, ("WidthCm", "Width (cm)"), ("HeightCm", "Height (cm)"), ("Dpi", "Resolution (dpi)"), ("Background", "Background colour"), ("Transparent", "Transparent background"));

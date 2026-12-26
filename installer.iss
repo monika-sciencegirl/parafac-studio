@@ -2,11 +2,11 @@
 [Setup]
 AppId={{6B7B0B0E-6F0B-4C7E-9E43-3E1D8B8B52A1}
 AppName=PARAFAC Studio
-AppVersion=1.3.1
-AppVerName=PARAFAC Studio 1.3.1
+AppVersion=1.4.0
+AppVerName=PARAFAC Studio 1.4.0
 AppPublisher=Dr. Monika and Dr. Rahul Raoniar
 AppCopyright=Copyright (c) 2026 Dr. Monika and Dr. Rahul Raoniar
-VersionInfoVersion=1.3.1
+VersionInfoVersion=1.4.0
 DefaultDirName={localappdata}\Programs\ParafacStudio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
