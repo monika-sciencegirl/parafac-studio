@@ -1,5 +1,5 @@
 """Drives the bridge the way the Mac app does. Usage: test_bridge.py <path of parafac-bridge>"""
-import json, os, zipfile, subprocess, sys, tempfile, time
+import json, os, shutil, zipfile, subprocess, sys, tempfile, time
 
 exe = os.path.abspath(sys.argv[1])
 p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
@@ -39,6 +39,11 @@ with tempfile.TemporaryDirectory() as root:
     other = os.path.join(root, "Other"); os.makedirs(os.path.join(other, "Samples"))
     with open(os.path.join(other, "Samples", "mine.csv"), "w") as f: f.write("1,2\n")
     check("demo refuses a folder with someone's data", ask("demo", folder=other)["type"] == "error" and os.listdir(other) == ["Samples"])
+    direct = os.path.join(root, "My data"); shutil.copytree(os.path.join(demo, "Samples"), os.path.join(direct, "Measured")); s = ask("open", folder=direct)["result"]
+    check("a folder with data is a project at once, without new sub-folders", sum(f["kind"] == "Sample" for f in s["files"]) == 32 and sorted(os.listdir(direct)) == ["Measured", "project.json"])
+    ask("set", target="settings", name="EmStep", value="0")
+    check("an emission step set by hand is remembered as the user's choice", json.load(open(os.path.join(direct, "project.json"), encoding="utf-8-sig"))["AutoStep"] is None)
+    ask("open", folder=demo)
     outside = os.path.join(root, "outside"); os.rename(os.path.join(demo, "Samples", "Day1"), outside)
     n = len(ask("rescan")["result"]["files"]); s = ask("add", paths=[outside])["result"]
     check(f"files from another folder can be added ({n} to {len(s['files'])})", n == 21 and len(s["files"]) == 37)

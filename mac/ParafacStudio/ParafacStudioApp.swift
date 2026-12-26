@@ -36,10 +36,16 @@ struct ParafacStudioApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) { Button("About PARAFAC Studio") { model.page = .about } }
             CommandGroup(replacing: .newItem) {
-                Button("New Project…") { model.pickNew() }.keyboardShortcut("n").disabled(model.working != nil)
-                Button("Open Project…") { model.pickOpen() }.keyboardShortcut("o").disabled(model.working != nil)
+                Button("Choose Data Folder…") { model.pickData() }.keyboardShortcut("o").disabled(model.working != nil)
+                Menu("Open Recent") {
+                    ForEach(model.recent, id: \.self) { folder in Button(URL(filePath: folder).lastPathComponent) { model.open(URL(filePath: folder)) } }
+                    Divider()
+                    Button("Clear Menu") { model.forgetAll() }
+                }
+                .disabled(model.recent.isEmpty || model.working != nil)
+                Divider()
                 Button("Add Files…") { model.pickFiles() }.disabled(model.state == nil || model.working != nil)
-                Button("Practice Project…") { model.pickPractice() }.disabled(model.working != nil)
+                Button("Try Demo Data") { model.tryDemo() }.disabled(model.working != nil)
             }
             CommandGroup(before: .toolbar) {
                 Picker("Appearance", selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.rawValue).tag($0) } }

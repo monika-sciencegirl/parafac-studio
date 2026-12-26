@@ -63,8 +63,10 @@ public static class FileDetector
     {
         var d = new DataFile { Path = t.Path, Sheet = t.Sheet };
         string name = Path.GetFileNameWithoutExtension(t.Path) + " " + t.Sheet, folder = string.Join(" ", folders);
+        // Files that lie directly in the project folder have no sub-folder.
+        string last = folders.Length > 0 ? folders[^1] : "";
         // Batch = the sub-folder under Samples, Blanks, Absorbance or Raman, when there is one.
-        if (folders.Length > 1) d.Batch = d.Group = folders[^1];
+        if (folders.Length > 1) d.Batch = d.Group = last;
 
         // Instrument export: one folder per sample, a default file name such as "Analyst 1.CSV", and the two lists beside it.
         string dir = Path.GetDirectoryName(t.Path) ?? "";
@@ -78,13 +80,13 @@ public static class FileDetector
         {
             case TableShape.Eem:
                 if (Has(name, BlankWords)) Set(FileKind.Blank, "High", "Full grid, and the file name says blank");
-                else if (!inSamples && Has(folders[^1], BlankWords)) Set(FileKind.Blank, "High", "Full grid inside a blanks folder");
+                else if (!inSamples && Has(last, BlankWords)) Set(FileKind.Blank, "High", "Full grid inside a blanks folder");
                 else if (Has(folder, ["sample", "eem"])) Set(FileKind.Sample, "High", "Full grid inside a samples folder");
                 else if (Has(folder, BlankWords)) Set(FileKind.Blank, "High", "Full grid inside a blanks folder");
                 else Set(FileKind.Sample, "Medium", "Full grid. No blank word in the name, so taken as a sample");
                 if (export && t.Sheet == "")
                 {
-                    d.Name = folders[^1].Trim('_', ' ', '-'); d.Batch = ""; int cut = d.Name.LastIndexOf('_');
+                    d.Name = (last != "" ? last : Path.GetFileName(dir)).Trim('_', ' ', '-'); d.Batch = ""; int cut = d.Name.LastIndexOf('_');
                     d.Group = d.Kind == FileKind.Sample && cut > 0 ? d.Name[..cut].ToUpperInvariant() : ""; d.Reason += ". Named after its folder";
                 }
                 break;

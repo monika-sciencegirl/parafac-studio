@@ -190,6 +190,38 @@ public static class SelfTest
         ok(good, "Wavelengths without data at the end of the scans are left out");
         foreach (var s in w.Samples) { var e = s.Raw; s.Raw = e.Resample(e.Ex, [.. Enumerable.Range(0, (int)((e.Em[^1] - e.Em[0]) * 2) + 1).Select(q => e.Em[0] + q / 2.0)]); s.Raw.Name = e.Name; }
         o.EmStep = 0; w.RunCorrections(); bool told = Fine(); o.EmStep = 5; w.RunCorrections(); ok(plain && told && !Fine(), "A step of 5 nm is suggested for very fine scans only");
+        Step(ok);
+    }
+
+    /// <summary>A new project sets the emission step for very fine scans, and never overrules the user.</summary>
+    static void Step(Action<bool, string> ok)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "parafac_step_" + Guid.NewGuid().ToString("N"));
+        // One folder with ten samples: emission from 300 nm, with this distance between the points and this length.
+        Workflow Make(string name, double step, double length)
+        {
+            string dir = Path.Combine(root, name); Directory.CreateDirectory(dir); var c = System.Globalization.CultureInfo.InvariantCulture;
+            for (int i = 1; i <= 10; i++)
+                File.WriteAllLines(Path.Combine(dir, $"S{i:00}.csv"), Enumerable.Range(0, (int)Math.Round(length / step) + 1).Select(j => 300 + j * step).Select(m => m.ToString("0.0##", c) + "," + string.Join(",", Enumerable.Range(0, 11).Select(k => (i * Math.Exp(-Math.Pow((m - 420) / 60, 2)) * (12 - k)).ToString("0.0000", c)))).Prepend("nm," + string.Join(",", Enumerable.Range(0, 11).Select(k => 250 + 5 * k))));
+            return Again(name);
+        }
+        Workflow Again(string name) { var p = Project.Open(Path.Combine(root, name)); p.Rescan(); return new Workflow(p); }
+        double After(Workflow w) { w.CheckData(); w.Project.Save(); return w.Project.Settings.EmStep; }
+        bool Told(Workflow w) => w.Check.Findings.Any(f => f.What.Contains("the app set Emission step"));
+        try
+        {
+            var fine = Make("fine", 0.5, 200); ok(fine.Project.Files.Count == 10 && fine.Project.Files.All(f => f.Kind == FileKind.Sample && f.Batch == ""), "Samples that lie directly in the project folder are found");
+            bool set = After(fine) == 5 && Told(fine) && fine.Samples.Count == 10; fine.RunCorrections(); set &= fine.Data!.J <= 41 && !fine.Correct.Findings.Any(f => f.What.Contains("points per scan"));
+            var coarse = Make("coarse", 2, 200); var brief = Make("brief", 0.5, 60);
+            ok(set && After(Again("fine")) == 5 && After(coarse) == 0 && !Told(coarse) && After(brief) == 0, "A new project uses a step of 5 nm for very fine scans only");
+            var own = Again("fine"); own.Project.Settings.EmStep = 0; bool kept = After(own) == 0 && !Told(own) && After(Again("fine")) == 0;
+            var two = Make("two", 0.5, 200); two.Project.Settings.EmStep = 2; kept &= After(two) == 2;
+            // A project from an earlier version says nothing about who chose the step.
+            var older = Make("older", 0.5, 200); older.Project.Save(); string file = Path.Combine(root, "older", "project.json"); File.WriteAllLines(file, File.ReadAllLines(file).Where(l => !l.Contains("AutoStep")).ToArray() is var l && l[^2].EndsWith(',') ? [.. l[..^2], l[^2].TrimEnd(','), l[^1]] : l);
+            var opened = Again("older"); kept &= opened.Project.AutoStep == null && After(opened) == 0;
+            ok(kept, "A step chosen by the user, and the step of an older project, are kept");
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
     /// <summary>The help must explain every setting, and the search must find things.</summary>

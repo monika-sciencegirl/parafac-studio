@@ -183,6 +183,7 @@ public sealed class Workflow(Project project)
         if (cutEnd) Say(Check, Status.Good, $"{jump} sample(s) jump sharply in the last few nm of the emission scan, away from any scatter line. That is a measuring or export fault, and it can create a false component. The last {Corrections.FaultWidth:0} nm of every scan are left out.");
         var r = Samples[0].Raw;
         Say(Check, Status.Good, $"{Samples.Count} samples were read. First one: excitation {r.Ex[0]:0}-{r.Ex[^1]:0} nm ({r.Ex.Length} steps), emission {r.Em[0]:0}-{r.Em[^1]:0} nm ({r.Em.Length} steps).");
+        ChooseStep();
         if (!Samples.All(s => s.Raw.Em[^1] > s.Raw.Ex[^1])) Say(Check, Status.Warning, "In some files emission does not go beyond excitation, so rows and columns may be swapped.", "Look at the maps in this step.");
         Check.Done = true;
 
@@ -193,6 +194,23 @@ public sealed class Workflow(Project project)
             if (bad > v.Length / 10) Say(Check, Status.Warning, $"{f.DisplayName}: {100.0 * bad / v.Length:0} % of the cells are empty or not numbers.", "Gaps in one sample do not count in the fit. Cells that are missing in half of the samples or more are left out.");
             if (v.Count(x => x == max) > 5) Say(Check, Status.Warning, $"{f.DisplayName}: the highest value ({max:G4}) occurs {v.Count(x => x == max)} times. The detector was probably saturated.", "If that lies outside the scatter lines, dilute and measure again.");
         }
+    }
+
+    /// <summary>Emission points closer together than this (nm) only slow the fit down.</summary>
+    const double FineStep = 0.75, StandardStep = 5;
+    static double Spacing(double[] em) => (em[^1] - em[0]) / (em.Length - 1);
+
+    /// <summary>In a new project the app sets the emission step for very fine scans, until the user changes it.</summary>
+    void ChooseStep()
+    {
+        if (Project.AutoStep is not { } last) return;
+        if (O.EmStep != last) { Project.AutoStep = null; return; }
+        var measured = O.Clone(); measured.EmStep = 0; double[] em;
+        try { em = Corrections.CommonGrid([.. Samples.Select(s => s.Raw)], measured).Em; } catch (InvalidOperationException) { return; }
+        // A short scan keeps its measured points, because too few steps would be left for a model.
+        bool fine = Spacing(em) < FineStep && em[^1] - em[0] >= 20 * StandardStep;
+        Project.AutoStep = O.EmStep = fine ? StandardStep : 0;
+        if (fine) Say(Check, Status.Good, $"The emission was measured every {Spacing(em):0.##} nm, so the app set Emission step to {StandardStep:0} nm. " + (O.EmAverage ? "Every measured point still counts, because the points in each step are averaged." : "Average all points in each step is switched off, so single points are read."), "You can change it in the Correct step. 0 keeps every measured point.");
     }
 
     // ---------------------------------------------------------------- 3 Correct
@@ -316,8 +334,8 @@ public sealed class Workflow(Project project)
             (ex, em) = (ex1, em1); Data = Build(O, ex, em, true);
         }
         LogScatter(ex, em, Log);
-        double fine = (em[^1] - em[0]) / (em.Length - 1);
-        if (O.EmStep == 0 && fine < 0.75) Say(Correct, Status.Warning, $"The emission was measured every {fine:0.##} nm, which gives {em.Length} points per scan. Fluorescence spectra are much smoother than that, so the fit becomes slow without gaining detail.", "Set Emission step to 5 nm and keep Average all points in each step switched on. Every measured point still counts.");
+        double fine = Spacing(em);
+        if (O.EmStep == 0 && fine < FineStep) Say(Correct, Status.Warning, $"The emission was measured every {fine:0.##} nm, which gives {em.Length} points per scan. Fluorescence spectra are much smoother than that, so the fit becomes slow without gaining detail.", "Set Emission step to 5 nm and keep Average all points in each step switched on. Every measured point still counts.");
         double negative = Samples.Average(s => s.NegativePercent);
         string low = O.Negatives switch { NegativeFix.Zero => "set to zero", NegativeFix.Missing => "set to missing (NaN)", _ => "kept" };
         Log("Values below zero", char.ToUpperInvariant(low[0]) + low[1..], $"{negative:0.0} % of the cells on average, {Samples.Max(s => s.NegativePercent):0.0} % at most ({Samples.MaxBy(s => s.NegativePercent)!.Raw.Name})");

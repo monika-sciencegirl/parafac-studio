@@ -147,11 +147,63 @@ final class AppModel {
         work(what, checked: checked, { self.take(try await self.engine.ask(cmd, fields, progress: { self.working = $0 })) }, then: then)
     }
 
-    func open(_ folder: URL) { perform("Opening the project", "open", ["folder": folder.path]) { self.page = .step(.files) } }
-    func create(_ folder: URL) { perform("Making the project", "create", ["folder": folder.path]) { self.page = .step(.files) } }
-    func practice(_ folder: URL) { perform("Making the practice project", "demo", ["folder": folder.path]) { self.page = .step(.files) } }
-    /// Puts simulated data into the open project, which must not hold any data yet.
-    func fillWithPracticeData() { if let state { practice(URL(filePath: state.folder)) } }
+    // MARK: The data folder
+
+    /// A folder that is probably not meant, such as the whole desktop. The window asks before it is used.
+    var doubtful: URL?
+    private(set) var recent = RecentProjects.load()
+    /// The data files that were in the folder when it was last read.
+    @ObservationIgnored private var seen: FolderLook?
+
+    /// Uses a folder with data, or an empty one, or a project that was made before.
+    func open(_ folder: URL, sure: Bool = false) {
+        work("Opening the folder", {
+            let look = await FolderLook.at(folder)
+            if !sure, !look.isProject, look.huge || FolderLook.isGeneral(folder) { self.doubtful = folder; return }
+            guard look.canWrite else { try await self.openElsewhere(folder, look); return }
+            self.take(try await self.engine.ask("open", ["folder": folder.path], progress: { self.working = $0 }))
+            self.opened(look)
+        })
+    }
+    /// For data that the app may read but not change, such as a locked folder or a CD: the project goes into Documents, and the files stay where they are.
+    private func openElsewhere(_ data: URL, _ look: FolderLook) async throws {
+        guard !look.files.isEmpty else { throw ExportProblem("\u{201C}\(data.lastPathComponent)\u{201D} holds no data files, and the app cannot save anything in it. Please choose another folder.") }
+        let place = FolderLook.project(for: data)
+        try FileManager.default.createDirectory(at: place.folder, withIntermediateDirectories: true)
+        take(try await engine.ask("open", ["folder": place.folder.path], progress: { self.working = $0 }))
+        if !place.made { working = "Reading files"; take(try await engine.ask("add", ["paths": [data.path]], progress: { self.working = $0 })) }
+        opened(await FolderLook.at(place.folder))
+        if !place.made { problem = "\u{201C}\(data.lastPathComponent)\u{201D} is a read-only folder on your Mac, so the app can\u{2019}t save in it. Your files are fine. Settings and results are saved in Documents \u{203A} PARAFAC Studio \u{203A} \(place.folder.lastPathComponent)." }
+    }
+    private func practice(_ folder: URL) {
+        work("Making the demo data", {
+            self.take(try await self.engine.ask("demo", ["folder": folder.path], progress: { self.working = $0 }))
+            self.opened(await FolderLook.at(folder))
+        })
+    }
+    private func opened(_ look: FolderLook) {
+        seen = look; page = .step(.files)
+        if let state { recent = RecentProjects.add(state.folder) }
+    }
+    /// The app chooses the folder. Demo data that were made before are opened again.
+    func tryDemo() { let p = FolderLook.practice(); if p.made { open(p.folder) } else { practice(p.folder) } }
+    /// Puts the demo data into the open project when its folder is empty, and into a folder of their own otherwise.
+    func fillWithDemo() { if let state, FolderLook.isEmpty(URL(filePath: state.folder)) { practice(URL(filePath: state.folder)) } else { tryDemo() } }
+
+    func refreshRecent() { recent = RecentProjects.load() }
+    func forget(_ folder: String) { recent = RecentProjects.remove(folder) }
+    func forgetAll() { recent = RecentProjects.clear() }
+
+    /// Reads the folder again when files were put into it or taken out. Otherwise nothing happens, so that finished results stay.
+    func noticeNewFiles() {
+        guard page == .step(.files), working == nil, let folder = state?.folder else { return }
+        Task {
+            let now = await FolderLook.at(URL(filePath: folder))
+            guard page == .step(.files), working == nil, state?.folder == folder, !now.huge, let seen, !seen.huge, now.files != seen.files else { return }
+            rescan()
+        }
+    }
+
     /// Without a kind, the type of each file is detected.
     func add(_ paths: [URL], as kind: FileKind? = nil) {
         var fields: [String: Any] = ["paths": paths.map(\.path)]; if let kind { fields["kind"] = kind.rawValue }
@@ -163,7 +215,13 @@ final class AppModel {
         panel.message = kind.map { "Choose files or folders. All of them are added as \($0.rawValue)." } ?? "Choose data files or folders. They stay where they are."; panel.prompt = "Add"
         if panel.runModal() == .OK { add(panel.urls, as: kind) }
     }
-    func rescan() { perform("Scanning the folder", "rescan") }
+    func rescan() {
+        guard let folder = state?.folder else { return }
+        work("Scanning the folder", {
+            let look = await FolderLook.at(URL(filePath: folder))
+            self.take(try await self.engine.ask("rescan", progress: { self.working = $0 })); self.seen = look
+        })
+    }
     func include(_ file: DataFile, _ on: Bool) { perform("Saving", "setFile", ["key": file.key, "include": on]) }
     func kind(_ file: DataFile, _ kind: FileKind) { perform("Saving", "setFile", ["key": file.key, "kind": kind.rawValue]) }
     func select(_ components: Int) { perform("Choosing the model", "select", ["components": components]) }
@@ -272,9 +330,7 @@ final class AppModel {
         panel.message = message; panel.prompt = "Choose"
         return panel.runModal() == .OK ? panel.url : nil
     }
-    func pickOpen() { if let f = Self.pickFolder("Choose a project folder") { open(f) } }
-    func pickNew() { if let f = Self.pickFolder("Choose or make an empty folder") { create(f) } }
-    func pickPractice() { if let f = Self.pickFolder("Choose an empty folder for the simulated data") { practice(f) } }
+    func pickData() { if let f = Self.pickFolder("Choose the folder that holds your data, or a project you made before. Your raw files are never changed.") { open(f) } }
 }
 
 /// The list of file types in the save panel. It keeps the ending of the name in step.

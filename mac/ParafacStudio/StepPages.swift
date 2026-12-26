@@ -135,16 +135,16 @@ struct EmptyProject: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "tray.and.arrow.down").font(.system(size: 40)).foregroundStyle(.tint).accessibilityHidden(true)
-            Text("This project has no data yet").font(.title2.bold())
-            Text("Add your own EEM files, or drop them here. To try the app first, load the practice data: 32 simulated samples with blanks, absorbance and Raman scans.")
+            Text("This folder has no data yet").font(.title2.bold())
+            Text("Add your own files, or drop them here. To try the app first, use the demo data: 32 simulated samples with blanks, absorbance and Raman scans.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 520)
             HStack {
-                Button("Load Practice Data") { model.fillWithPracticeData() }.buttonStyle(.borderedProminent)
-                Button("Add Files…") { model.pickFiles() }
+                Button("Add Files…") { model.pickFiles() }.buttonStyle(.borderedProminent)
+                Button("Use Demo Data") { model.fillWithDemo() }
                 Button("Show Folder in Finder") { NSWorkspace.shared.open(URL(filePath: folder)) }
             }
             .controlSize(.large).padding(.top, 6).disabled(model.working != nil)
-            Text("If you put files in the Samples, Blanks, Absorbance or Raman folder yourself, press Scan Folder afterwards.").font(.callout).foregroundStyle(.secondary)
+            Text("You can also paste files into the folder in Finder. They appear here when you come back to the app.").font(.callout).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 30).card()
     }
