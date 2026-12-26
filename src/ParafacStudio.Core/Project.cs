@@ -78,7 +78,8 @@ public sealed class Project
     public void Add(IEnumerable<string> paths, FileKind? force, List<string> log)
     {
         var added = new List<DataFile>();
-        foreach (var path in paths.Where(p => !FileDetector.IsExportTable(p)))
+        // Sorted, because Windows and macOS list the files of a folder in a different order.
+        foreach (var path in paths.Where(p => !FileDetector.IsExportTable(p)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
             try
             {
                 foreach (var f in FileDetector.Detect(path))

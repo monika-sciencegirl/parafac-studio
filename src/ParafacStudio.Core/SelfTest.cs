@@ -71,7 +71,7 @@ public static class SelfTest
 
         var w = new Workflow(p); bool ran = w.RunAll(log); Ok(ran, "The whole workflow runs");
         if (!ran) { foreach (var s in w.Steps) foreach (var f in s.Findings) log($"      {s.Name}: {f.What} {f.Next}"); return false; }
-        Errors(Ok, w); Lucky(Ok, w); Ok(w.Advice!.Recommended == 4, $"Four components are recommended (got {w.Advice.Recommended?.ToString() ?? "none"})");
+        Errors(Ok, w); Lucky(Ok, w); Order(Ok, w); Ok(w.Advice!.Recommended == 4, $"Four components are recommended (got {w.Advice.Recommended?.ToString() ?? "none"})");
         var late = new Workflow(p); late.RunCorrections(); int all = late.Data?.I ?? 0; var off = p.Files.First(f => f.Include && f.Kind == FileKind.Sample); off.Include = false; late.RunCorrections(); int fewer = late.Data?.I ?? 0; off.Include = true;
         Ok(all == 32 && fewer == 31, $"Steps load the data themselves and follow the ticks in the file table ({all}, then {fewer} samples)");
         var m = w.Models.First(q => q.R == 4); var real = DemoData.TrueSpectra(w.Data!); int[] map = Validation.Match(real, m.Fit); double worst = 1, err = 0;
@@ -154,6 +154,17 @@ public static class SelfTest
         ok(Same(m.Rmse, Math.Sqrt(square / n)) && Same(m.Mae, sum / n) && Same(m.MaxError, top), $"RMSE, MAE and largest error match a separate calculation (RMSE {m.Rmse:G3})");
         double Left(int r) => w.Models.First(q => q.R == r).NewRmse;
         ok(m.NewRmse >= 0.98 * m.Rmse && Left(4) < 0.9 * Left(3) && Left(5) > 0.95 * Left(4), $"The error of left-out samples stops falling at the right number ({Left(3):G3}, {Left(4):G3}, {Left(5):G3})");
+    }
+
+    /// <summary>The order of the files must not change the split-half tests, and a peak at twice the excitation must be reported.</summary>
+    static void Order(Action<bool, string> ok, Workflow w)
+    {
+        var t = w.Data!; var o = w.Project.Settings; int[] mixed = [.. Enumerable.Range(0, t.I)]; new Random(3).Shuffle(mixed);
+        var a = Validation.SplitHalf(t, 5, o); var b = Validation.SplitHalf(t.Subset(mixed), 5, o);
+        ok(a.Count == 3 && a.Zip(b).All(q => q.First.Passed == q.Second.Passed && Math.Abs(q.First.MinEx - q.Second.MinEx) < 1e-3 && Math.Abs(q.First.MinEm - q.Second.MinEm) < 1e-3), "The split-half tests do not depend on the order of the files");
+        static double[,] Peak(int n, int at) { var v = new double[n, 1]; for (int i = 0; i < n; i++) v[i, 0] = Math.Exp(-Math.Pow((i - at) / 3.0, 2)); return v; }
+        int x = 0; bool Flag(int m) => Validation.SpectralSense(t, new Fit { R = 1, B = Peak(t.J, m), C = Peak(t.K, x) }).Any(q => q.What.Contains("twice"));
+        int twice = Array.FindIndex(t.Em, v => v >= 2 * t.Ex[x]); ok(twice > 0 && Flag(twice) && !Flag(twice - 1), "A component with emission at twice its excitation is reported");
     }
 
     /// <summary>A model that passes the split-half tests by luck must not be suggested.</summary>
