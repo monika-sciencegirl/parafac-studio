@@ -64,6 +64,8 @@ Or press **Run everything** and let the app do all six steps. Your raw files are
 ### Model and validation
 - Non-negative PARAFAC with many random starts, using all processor cores
 - Split-half validation (S4C6T3) and core consistency
+- Split-half tests repeated with the samples divided in up to 50 other ways, so that a model that passed by luck is not suggested
+- RMSE, mean error (MAE) and largest error of every model and every sample, and the RMSE of samples that were left out of the fit
 - Leverage, residuals, bootstrap and spectral shape
 - A test of whether the components depend on your correction choices
 - Comparison with published models in the [OpenFluor](https://openfluor.org) text layout
@@ -87,6 +89,7 @@ A value that is too weak to trust is left empty or gets a remark.
 
 ### Figures and report
 - 3D surfaces and other figures as PNG, TIFF, JPG or SVG, at the size and resolution you choose
+- Empty axis boxes show in grey the value that the app uses
 - Trends over time, group statistics, and correlations between components and indices
 - A methods text with your real settings, references, and a checklist of what reviewers ask
 - PDF and Word export with all charts and tables
@@ -129,7 +132,7 @@ When you open the Setup file, Microsoft Defender SmartScreen may show a blue win
 1. Download [`PARAFAC_Studio_Mac.dmg`](https://github.com/monika-sciencegirl/parafac-studio/releases/download/mac-v1.3.1/PARAFAC_Studio_Mac.dmg) (34 MB) and open it.
 2. Drag **PARAFAC Studio** to the **Applications** folder, and open it from there.
 
-You need a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. The app is signed and notarized by Apple. It has two additions that the Windows app gets with its next version: split-half tests repeated with other splits, and RMSE for models and samples. So the two apps can suggest a different number of components for now.
+You need a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. The app is signed and notarized by Apple.
 
 ## First analysis in five minutes
 
@@ -210,7 +213,7 @@ The app works on your own computer and does not send your data anywhere.
 
 If PARAFAC Studio helps your research, please give credit to the developers and cite it with its version number:
 
-> Monika & Raoniar, R. (2026). *PARAFAC Studio* (version 1.3.1) [Computer software]. https://github.com/monika-sciencegirl/parafac-studio
+> Monika & Raoniar, R. (2026). *PARAFAC Studio* (version 1.4.0) [Computer software]. https://github.com/monika-sciencegirl/parafac-studio
 
 ## Developers
 
