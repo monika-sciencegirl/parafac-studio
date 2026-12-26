@@ -83,6 +83,9 @@ public static class Validation
             // 1. Excitation and emission overlap by less than about 50 nm. A tenth of the maximum marks where a spectrum begins and ends.
             double exEnd = t.Ex[Array.FindLastIndex(ex, v => v >= 0.1)], emStart = t.Em[Array.FindIndex(em, v => v >= 0.1)];
             if (exEnd - emStart > 50) list.Add((f, $"excitation and emission overlap by {exEnd - emStart:0} nm (usually below 50)"));
+            // Light at twice the excitation wavelength or beyond is 2nd-order scatter and not fluorescence.
+            double exTop = t.Ex[Array.IndexOf(ex, ex.Max())], emTop = t.Em[Array.IndexOf(em, em.Max())];
+            if (emTop >= 2 * exTop) list.Add((f, $"its emission peak ({emTop:0} nm) is at or above twice its excitation peak ({exTop:0} nm), which points to 2nd-order scatter"));
             // 2. One emission peak.
             var peaks = Peaks(em, 0.1); if (peaks.Count > 1) list.Add((f, $"{peaks.Count} separate emission peaks ({string.Join(", ", peaks.Select(p => $"{t.Em[p]:0}"))} nm), and a fluorophore has one"));
             // 3. Some excitation between two excitation peaks.
@@ -183,7 +186,9 @@ public static class Validation
     public static List<SplitTest> SplitHalf(Tensor t, int r, Settings o, CancellationToken stop = default, List<(string, Fit)>? halves = null, List<int[]>? left = null)
     {
         if (t.I < 4 * Math.Max(2, (r + 1) / 2)) return [];      // halves would be too small to hold r components
-        var rnd = new Random(o.SplitSeed); var split = new int[t.I]; var groups = t.Groups.Select((g, i) => (g, i)).GroupBy(q => q.g).ToList();
+        var rnd = new Random(o.SplitSeed); var split = new int[t.I];
+        // The samples are divided in the order of their names. Windows and macOS list the files of a folder in a different order, and the result must not depend on that.
+        int[] byName = [.. Enumerable.Range(0, t.I).OrderBy(i => t.Names[i], StringComparer.OrdinalIgnoreCase)]; var groups = byName.Select(i => (g: t.Groups[i], i)).GroupBy(q => q.g).ToList();
         if (o.SplitBy == SplitMode.Alternating) for (int s = 0; s < t.I; s++) split[s] = s % 4;
         else if (o.SplitBy == SplitMode.WholeGroups && groups.Count >= 4)
         {
@@ -192,7 +197,7 @@ public static class Validation
         }
         // Shuffle inside blocks of four with a fixed seed, so a regular sampling pattern cannot fall into one split.
         else
-        for (int s = 0; s < t.I; s += 4) { int[] q = [0, 1, 2, 3]; rnd.Shuffle(q); for (int i = s; i < Math.Min(s + 4, t.I); i++) split[i] = q[i - s]; }
+        for (int s = 0; s < t.I; s += 4) { int[] q = [0, 1, 2, 3]; rnd.Shuffle(q); for (int i = s; i < Math.Min(s + 4, t.I); i++) split[byName[i]] = q[i - s]; }
         var held = new int[4]; foreach (int s in split) held[s]++; if (held.Order().Take(2).Sum() < Math.Max(4, r)) return [];
         Fit Half(int p, int q, int seed) => Parafac.Best(t.Subset([.. Enumerable.Range(0, t.I).Where(i => split[i] == p || split[i] == q)]), r, Math.Max(1, o.SplitStarts), o, seed, stop).Best;
         var tests = new List<SplitTest>();

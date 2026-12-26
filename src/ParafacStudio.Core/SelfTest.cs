@@ -71,7 +71,7 @@ public static class SelfTest
 
         var w = new Workflow(p); bool ran = w.RunAll(log); Ok(ran, "The whole workflow runs");
         if (!ran) { foreach (var s in w.Steps) foreach (var f in s.Findings) log($"      {s.Name}: {f.What} {f.Next}"); return false; }
-        Errors(Ok, w); Lucky(Ok, w); Ok(w.Advice!.Recommended == 4, $"Four components are recommended (got {w.Advice.Recommended?.ToString() ?? "none"})");
+        Errors(Ok, w); Lucky(Ok, w); Order(Ok, w); Ok(w.Advice!.Recommended == 4, $"Four components are recommended (got {w.Advice.Recommended?.ToString() ?? "none"})");
         var late = new Workflow(p); late.RunCorrections(); int all = late.Data?.I ?? 0; var off = p.Files.First(f => f.Include && f.Kind == FileKind.Sample); off.Include = false; late.RunCorrections(); int fewer = late.Data?.I ?? 0; off.Include = true;
         Ok(all == 32 && fewer == 31, $"Steps load the data themselves and follow the ticks in the file table ({all}, then {fewer} samples)");
         var m = w.Models.First(q => q.R == 4); var real = DemoData.TrueSpectra(w.Data!); int[] map = Validation.Match(real, m.Fit); double worst = 1, err = 0;
@@ -156,6 +156,17 @@ public static class SelfTest
         ok(m.NewRmse >= 0.98 * m.Rmse && Left(4) < 0.9 * Left(3) && Left(5) > 0.95 * Left(4), $"The error of left-out samples stops falling at the right number ({Left(3):G3}, {Left(4):G3}, {Left(5):G3})");
     }
 
+    /// <summary>The order of the files must not change the split-half tests, and a peak at twice the excitation must be reported.</summary>
+    static void Order(Action<bool, string> ok, Workflow w)
+    {
+        var t = w.Data!; var o = w.Project.Settings; int[] mixed = [.. Enumerable.Range(0, t.I)]; new Random(3).Shuffle(mixed);
+        var a = Validation.SplitHalf(t, 5, o); var b = Validation.SplitHalf(t.Subset(mixed), 5, o);
+        ok(a.Count == 3 && a.Zip(b).All(q => q.First.Passed == q.Second.Passed && Math.Abs(q.First.MinEx - q.Second.MinEx) < 1e-3 && Math.Abs(q.First.MinEm - q.Second.MinEm) < 1e-3), "The split-half tests do not depend on the order of the files");
+        static double[,] Peak(int n, int at) { var v = new double[n, 1]; for (int i = 0; i < n; i++) v[i, 0] = Math.Exp(-Math.Pow((i - at) / 3.0, 2)); return v; }
+        int x = 0; bool Flag(int m) => Validation.SpectralSense(t, new Fit { R = 1, B = Peak(t.J, m), C = Peak(t.K, x) }).Any(q => q.What.Contains("twice"));
+        int twice = Array.FindIndex(t.Em, v => v >= 2 * t.Ex[x]); ok(twice > 0 && Flag(twice) && !Flag(twice - 1), "A component with emission at twice its excitation is reported");
+    }
+
     /// <summary>A model that passes the split-half tests by luck must not be suggested.</summary>
     static void Lucky(Action<bool, string> ok, Workflow w)
     {
@@ -179,6 +190,38 @@ public static class SelfTest
         ok(good, "Wavelengths without data at the end of the scans are left out");
         foreach (var s in w.Samples) { var e = s.Raw; s.Raw = e.Resample(e.Ex, [.. Enumerable.Range(0, (int)((e.Em[^1] - e.Em[0]) * 2) + 1).Select(q => e.Em[0] + q / 2.0)]); s.Raw.Name = e.Name; }
         o.EmStep = 0; w.RunCorrections(); bool told = Fine(); o.EmStep = 5; w.RunCorrections(); ok(plain && told && !Fine(), "A step of 5 nm is suggested for very fine scans only");
+        Step(ok);
+    }
+
+    /// <summary>A new project sets the emission step for very fine scans, and never overrules the user.</summary>
+    static void Step(Action<bool, string> ok)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "parafac_step_" + Guid.NewGuid().ToString("N"));
+        // One folder with ten samples: emission from 300 nm, with this distance between the points and this length.
+        Workflow Make(string name, double step, double length)
+        {
+            string dir = Path.Combine(root, name); Directory.CreateDirectory(dir); var c = System.Globalization.CultureInfo.InvariantCulture;
+            for (int i = 1; i <= 10; i++)
+                File.WriteAllLines(Path.Combine(dir, $"S{i:00}.csv"), Enumerable.Range(0, (int)Math.Round(length / step) + 1).Select(j => 300 + j * step).Select(m => m.ToString("0.0##", c) + "," + string.Join(",", Enumerable.Range(0, 11).Select(k => (i * Math.Exp(-Math.Pow((m - 420) / 60, 2)) * (12 - k)).ToString("0.0000", c)))).Prepend("nm," + string.Join(",", Enumerable.Range(0, 11).Select(k => 250 + 5 * k))));
+            return Again(name);
+        }
+        Workflow Again(string name) { var p = Project.Open(Path.Combine(root, name)); p.Rescan(); return new Workflow(p); }
+        double After(Workflow w) { w.CheckData(); w.Project.Save(); return w.Project.Settings.EmStep; }
+        bool Told(Workflow w) => w.Check.Findings.Any(f => f.What.Contains("the app set Emission step"));
+        try
+        {
+            var fine = Make("fine", 0.5, 200); ok(fine.Project.Files.Count == 10 && fine.Project.Files.All(f => f.Kind == FileKind.Sample && f.Batch == ""), "Samples that lie directly in the project folder are found");
+            bool set = After(fine) == 5 && Told(fine) && fine.Samples.Count == 10; fine.RunCorrections(); set &= fine.Data!.J <= 41 && !fine.Correct.Findings.Any(f => f.What.Contains("points per scan"));
+            var coarse = Make("coarse", 2, 200); var brief = Make("brief", 0.5, 60);
+            ok(set && After(Again("fine")) == 5 && After(coarse) == 0 && !Told(coarse) && After(brief) == 0, "A new project uses a step of 5 nm for very fine scans only");
+            var own = Again("fine"); own.Project.Settings.EmStep = 0; bool kept = After(own) == 0 && !Told(own) && After(Again("fine")) == 0;
+            var two = Make("two", 0.5, 200); two.Project.Settings.EmStep = 2; kept &= After(two) == 2;
+            // A project from an earlier version says nothing about who chose the step.
+            var older = Make("older", 0.5, 200); older.Project.Save(); string file = Path.Combine(root, "older", "project.json"); File.WriteAllLines(file, File.ReadAllLines(file).Where(l => !l.Contains("AutoStep")).ToArray() is var l && l[^2].EndsWith(',') ? [.. l[..^2], l[^2].TrimEnd(','), l[^1]] : l);
+            var opened = Again("older"); kept &= opened.Project.AutoStep == null && After(opened) == 0;
+            ok(kept, "A step chosen by the user, and the step of an older project, are kept");
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
     /// <summary>The help must explain every setting, and the search must find things.</summary>

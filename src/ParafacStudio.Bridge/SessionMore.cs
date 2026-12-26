@@ -11,7 +11,7 @@ public sealed partial class Session
         Need(); string name = Text(q, "name"), value = Text(q, "value");
         switch (Text(q, "target"))
         {
-            case "settings": Options.Set(project!.Settings, name, value); break;
+            case "settings": Options.Set(project!.Settings, name, value); if (name == "EmStep") project.AutoStep = null; break;
             case "plot": Options.Set(project!.Plot, name, value); break;
             default: throw new ArgumentException("The target must be settings or plot.");
         }

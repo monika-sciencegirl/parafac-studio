@@ -38,7 +38,7 @@ public static class Guide
         ["ExMax"] = new("Excitation to (nm)", "Highest excitation used in the model."),
         ["EmMin"] = new("Emission from (nm)", "Lowest emission used in the model."),
         ["EmMax"] = new("Emission to (nm)", "Highest emission used in the model."),
-        ["EmStep"] = new("Emission step (nm, 0 = as measured)", "A step such as 5 nm makes the model faster and less noisy. 0 keeps every measured point."),
+        ["EmStep"] = new("Emission step (nm, 0 = as measured)", "A step such as 5 nm makes the model faster and less noisy. 0 keeps every measured point. In a new project the app sets 5 nm by itself when the points are less than 0.75 nm apart."),
         ["EmAverage"] = new("Average all points in each step", "On: every measured point counts. Off: only single points are read."),
         ["NormaliseSamples"] = new("Unit norm while fitting", "Gives weak and strong samples the same weight during the fit. It is undone before results are reported. Useful when concentrations differ a lot. Switch it off when weak samples are mostly noise."),
         ["IndexWindow"] = new("Index window (+/- nm)", "Fluorescence indices are read from the mean of all points within this distance. That lowers noise."),
@@ -188,7 +188,7 @@ public static class Guide
             - Interpolated cells are estimates and not measurements. Never read a peak that lies inside a bridged band, and name the bridged bands in your paper.
             - A band is only bridged where there is signal on both sides. The rest stays empty. PARAFAC can handle empty cells.
             - Wavelengths at the ends of the scan that hold no data after the corrections are left out of the model. The correction log shows the range that is used.
-            - Some instruments store a point every 0.1 nm. Set Emission step to 5 nm for such scans. The fit is then many times faster, and the average still uses every measured point.
+            - Some instruments store a point every 0.1 nm. A new project then sets Emission step to 5 nm by itself. In an older project, set it yourself. The fit is then many times faster, and the average still uses every measured point.
             """),
 
         new("indices", "Optical indices", """

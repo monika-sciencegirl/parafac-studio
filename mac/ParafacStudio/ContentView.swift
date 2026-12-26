@@ -49,6 +49,13 @@ struct ContentView: View {
             } else if model.page == .help { HelpPage() } else if model.page == .about { AboutPage() } else { StartPage() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if model.state != nil || model.working != nil { StatusBar() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshRecent(); model.noticeNewFiles() }
+        .onChange(of: model.page) { model.noticeNewFiles() }
+        .confirmationDialog("Use \u{201C}\(model.doubtful?.lastPathComponent ?? "")\u{201D} as the data folder?", isPresented: Binding(get: { model.doubtful != nil }, set: { if !$0 { model.doubtful = nil } }), presenting: model.doubtful) { folder in
+            Button("Choose Another Folder\u{2026}") { model.pickData() }
+            Button("Use This Folder") { model.open(folder, sure: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("It seems to hold much more than one set of measurements. The app reads every data file in the folder and its sub-folders, and saves its results there. It is better to choose a folder with only your EEM data.") }
         .alert("PARAFAC Studio", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) { Button("OK") {} } message: { Text(model.problem ?? "") }
     }
 }
@@ -67,23 +74,69 @@ struct Brand: View {
 
 struct StartPage: View {
     @Environment(AppModel.self) private var model
+    @State private var over = false
     var body: some View {
-        VStack(spacing: 32) {
+        GeometryReader { room in
+            ScrollView { content.padding(40).frame(maxWidth: .infinity, minHeight: room.size.height) }.scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Color.page)
+        .overlay { if over { RoundedRectangle(cornerRadius: 14).strokeBorder(.tint, lineWidth: 3).padding(10).allowsHitTesting(false) } }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard model.working == nil, let first = urls.first else { return false }
+            guard first.hasDirectoryPath || (try? first.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { model.problem = "Please drop the folder that holds your data files, not single files."; return false }
+            model.open(first); return true
+        } isTargeted: { over = $0 }
+    }
+
+    private var content: some View {
+        VStack(spacing: 28) {
             VStack(spacing: 10) {
                 Image(.logo).resizable().frame(width: 112, height: 112).accessibilityHidden(true)
                 Text("PARAFAC Studio").font(.system(size: 34, weight: .bold))
                 Text("From raw fluorescence EEMs to a validated model and a full report.").font(.title3).foregroundStyle(.secondary)
             }
             HStack(alignment: .top, spacing: 16) {
-                StartCard(title: "New project", text: "Start an empty project for your own data.", symbol: "plus", main: true) { model.pickNew() }
-                StartCard(title: "Open project", text: "Go on with a project folder you already have.", symbol: "folder", main: false) { model.pickOpen() }
-                StartCard(title: "Practice project", text: "New here? Try every step with ready-made demo data.", symbol: "graduationcap", main: false) { model.pickPractice() }
+                StartCard(title: "Choose Data Folder", text: "Pick the folder that holds your files, or drop it here. The app finds the samples, blanks and absorbance for you.", symbol: "folder", main: true) { model.pickData() }
+                StartCard(title: "Try Demo Data", text: "New here? Try every step with 32 simulated samples. There is nothing to prepare.", symbol: "graduationcap", main: false) { model.tryDemo() }
             }
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 740).disabled(model.working != nil)
-            Text("A project is one folder that holds your data and the results. Your raw files are never changed.").font(.callout).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 600).disabled(model.working != nil)
+            if !model.recent.isEmpty { RecentList(folders: Array(model.recent.prefix(5))).frame(maxWidth: 600).disabled(model.working != nil) }
+            Text("Your raw files are never changed. The app saves its settings and results in the same folder.").font(.callout).foregroundStyle(.secondary)
             Button("How does it work? Read the guide", systemImage: "questionmark.circle") { model.showHelp("start") }.buttonStyle(.link)
         }
-        .padding(40).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.page)
+    }
+}
+
+struct RecentList: View {
+    @Environment(AppModel.self) private var model
+    let folders: [String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Recent projects").font(.headline)
+            VStack(spacing: 0) {
+                ForEach(Array(folders.enumerated()), id: \.element) { i, folder in
+                    if i > 0 { Divider().padding(.leading, 44) }
+                    Button { model.open(URL(filePath: folder)) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "folder").foregroundStyle(.tint).frame(width: 18).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(URL(filePath: folder).lastPathComponent)
+                                Text((URL(filePath: folder).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 8).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).help(folder)
+                    .contextMenu {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)]) }
+                        Button("Remove from This List") { model.forget(folder) }
+                    }
+                }
+            }
+            .background(Color.card, in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.08)) }
+        }
     }
 }
 

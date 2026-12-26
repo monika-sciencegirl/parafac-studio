@@ -53,7 +53,7 @@ try
                 {
                     case "--components": wanted = int.Parse(Next()); p.Settings.MaxComponents = Math.Max(p.Settings.MaxComponents, wanted.Value); p.Settings.MinComponents = Math.Min(p.Settings.MinComponents, wanted.Value); break;
                     case "--range": var q = Next().Split('-'); p.Settings.MinComponents = int.Parse(q[0]); p.Settings.MaxComponents = int.Parse(q[^1]); break;
-                    case "--set": var kv = Next().Split('=', 2); if (kv.Length < 2) throw new ArgumentException("Write --set Name=Value."); if (kv[0].StartsWith("Plot.", StringComparison.OrdinalIgnoreCase)) Set(p.Plot, kv[0][5..], kv[1]); else Set(p.Settings, kv[0], kv[1]); break;
+                    case "--set": var kv = Next().Split('=', 2); if (kv.Length < 2) throw new ArgumentException("Write --set Name=Value."); if (kv[0].StartsWith("Plot.", StringComparison.OrdinalIgnoreCase)) Set(p.Plot, kv[0][5..], kv[1]); else { Set(p.Settings, kv[0], kv[1]); if (kv[0].Equals("EmStep", StringComparison.OrdinalIgnoreCase)) p.AutoStep = null; } break;
                     case "--settings": foreach (var s in typeof(Settings).GetProperties()) Console.WriteLine($"{s.Name} = {Convert.ToString(s.GetValue(p.Settings), CultureInfo.InvariantCulture)}"); foreach (var s in typeof(PlotStyle).GetProperties()) Console.WriteLine($"Plot.{s.Name} = {Convert.ToString(s.GetValue(p.Plot), CultureInfo.InvariantCulture)}"); return 0;
                     case "--save": save = true; break;
                     default: throw new ArgumentException($"Unknown option {args[i]}.");
@@ -68,7 +68,7 @@ try
                 bool ok = Do(w.Files, w.CheckFiles) && Do(w.Check, w.CheckData) && Do(w.Correct, w.RunCorrections) && Do(w.Model, () => w.FitModels(Log, cancel.Token));
                 if (ok && wanted is { } r) w.Selected = w.Models.FirstOrDefault(m => m.R == r) ?? throw new ArgumentException($"{r} components cannot be fitted with this many samples.");
                 if (ok) { Do(w.Validate, () => w.ValidateSelected(Log, cancel.Token)); ok = Do(w.Report, w.WriteReport); }
-                if (!save) (p.Settings, p.Plot) = (saved, savedPlot);
+                if (!save) (p.Settings, p.Plot, p.AutoStep) = (saved, savedPlot, before.AutoStep);
                 p.Save(); Console.WriteLine(ok ? "\nFinished. Open report.html in a browser." : "\nStopped. Solve the point marked BLOCKED and run again."); return ok ? 0 : 1;
             }
     }

@@ -8,14 +8,14 @@ public static class MacHelp
     /// <summary>Chapter, start of a line in Guide.cs, and what stands there instead. null leaves the line out.</summary>
     static readonly (string Key, string Old, string? New)[] Changes =
     [
-        ("start", "1. Press Project on the left", "1. Choose Practice Project in the File menu, and an empty folder. In a new project you can also press Load Practice Data. The app writes simulated data with 4 known components."),
+        ("start", "1. Press Project on the left", "1. Press Try Demo Data on the start screen, or choose it in the File menu. The app makes simulated data with 4 known components, in the folder PARAFAC Studio in your Documents."),
         ("start", "3. The report opens", "3. The Report page opens. The app should suggest 4 components. Press Open Report to read the report in your browser."),
-        ("start", "1. Press New project", "1. Choose New Project in the File menu, and an empty folder. The app makes the folders Samples, Blanks, Absorbance, Raman and Library."),
-        ("start", "2. Copy your files", "2. Press Add Files, or copy your files into these folders and press Scan Folder. For a folder that already holds your data, choose Open Project in the File menu."),
+        ("start", "1. Press New project", "1. Press Choose Data Folder on the start screen, or choose it in the File menu, and pick the folder that holds your files. You can also drop the folder on the start screen. The app finds the files, also in sub-folders."),
+        ("start", "2. Copy your files", "2. No files there yet? Choose an empty folder, and press Add Files or paste your files into it in Finder. To go on with earlier work, click it under Recent projects."),
         ("start", "- Left: the steps.", "- Left: the steps. The mark behind the name shows the state. Green tick: fine. Amber triangle: it works, but read the advice. Red cross: solve this first. Grey circle: not run yet."),
         ("start", "- Help (the ? icon", "- Help on the left, or in the Help menu: opens this guide. Type a word in the search box to find it in every chapter."),
         ("start", "- Help for this step", "- The ? button on a page: opens the guide at the right chapter."),
-        ("files", "1. Press Scan project folder", "1. Press Scan Folder after you copied new files. You can also press Add Files, or drop files or folders on this page."),
+        ("files", "1. Press Scan project folder", "1. Files that you paste into the folder appear when you come back to this page. If not, press Scan Folder. You can also press Add Files, or drop files or folders on this page."),
         ("files", "6. Press Apply", "6. Press Next: Check Data."),
         ("model", "6. Choose another number", "6. Press Use in another row if you have a reason to, and explain it in your paper."),
         ("figures", "- Use the same scale", "- An empty axis box shows the value that the app takes from the data, such as 250 (auto). Type a number to fix it.\n- Use the same scale for figures that readers will compare. Fix Intensity from and to, so that they do not follow each sample."),

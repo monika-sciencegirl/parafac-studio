@@ -23,6 +23,7 @@ The text comes from `src/ParafacStudio.Core/Guide.cs`, like in the Windows app. 
 
 - PNG, TIFF and JPG files, and the PDF of the report, are made with macOS (`Export.swift`) instead of WPF and Edge. The Word file is written by the engine, with images that the app makes.
 - Light and dark are chosen in the View menu.
+- The start screen takes a data folder directly (`DataFolder.swift`). There is no separate New Project, and the folders Samples, Blanks and so on are not made. The app reads the folder again when files were added and you come back to the Files page. If a data folder is read-only, the project goes into `Documents/PARAFAC Studio`.
 - A normal build is for your own Mac only. See below for a file that others can open.
 
 ## Release

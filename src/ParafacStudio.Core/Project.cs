@@ -11,6 +11,8 @@ public sealed class Project
     /// <summary>How 3D figures and publication maps look.</summary>
     public PlotStyle Plot { get; set; } = new();
     public List<DataFile> Files { get; set; } = [];
+    /// <summary>The emission step that the app chose last. While the setting still has this value, the app may choose it again. Empty = the user decides, as in every project from before this choice existed.</summary>
+    public double? AutoStep { get; set; }
 
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -41,7 +43,7 @@ public sealed class Project
     {
         string file = Path.Combine(root, "project.json");
         Project p;
-        try { p = File.Exists(file) ? JsonSerializer.Deserialize<Project>(File.ReadAllText(file), Json) ?? new() : new Project(); }
+        try { p = File.Exists(file) ? JsonSerializer.Deserialize<Project>(File.ReadAllText(file), Json) ?? new() : new Project { AutoStep = 0 }; }
         catch (JsonException e) { throw new InvalidDataException($"project.json is damaged ({e.Message}). Rename or delete that file, and open the folder again. Your data files are not affected, but settings and file types go back to the standard.", e); }
         p.Settings ??= new(); p.Plot ??= new(); p.Files ??= [];
         p.Root = root;
@@ -78,7 +80,8 @@ public sealed class Project
     public void Add(IEnumerable<string> paths, FileKind? force, List<string> log)
     {
         var added = new List<DataFile>();
-        foreach (var path in paths.Where(p => !FileDetector.IsExportTable(p)))
+        // Sorted, because Windows and macOS list the files of a folder in a different order.
+        foreach (var path in paths.Where(p => !FileDetector.IsExportTable(p)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
             try
             {
                 foreach (var f in FileDetector.Detect(path))
