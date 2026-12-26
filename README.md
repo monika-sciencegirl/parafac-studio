@@ -15,7 +15,7 @@ No programming, no MATLAB licence, no internet connection needed.
 ![.NET](https://img.shields.io/badge/.NET-10-6a4ce2)
 [![Licence](https://img.shields.io/badge/licence-MIT-0a7d1c)](LICENSE)
 
-### [⬇ Download for Windows (.exe)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe) · [⬇ Download for Mac (.dmg)](https://github.com/monika-sciencegirl/parafac-studio/releases/download/mac-v1.3.1/PARAFAC_Studio_Mac.dmg)
+### [⬇ Download for Windows (.exe)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Setup.exe) · [⬇ Download for Mac (.dmg)](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Mac.dmg)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/components_dark.png">
@@ -129,7 +129,7 @@ When you open the Setup file, Microsoft Defender SmartScreen may show a blue win
 
 ## Install on a Mac
 
-1. Download [`PARAFAC_Studio_Mac.dmg`](https://github.com/monika-sciencegirl/parafac-studio/releases/download/mac-v1.3.1/PARAFAC_Studio_Mac.dmg) (34 MB) and open it.
+1. Download [`PARAFAC_Studio_Mac.dmg`](https://github.com/monika-sciencegirl/parafac-studio/releases/latest/download/PARAFAC_Studio_Mac.dmg) (34 MB) and open it.
 2. Drag **PARAFAC Studio** to the **Applications** folder, and open it from there.
 
 You need a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. The app is signed and notarized by Apple.

@@ -33,6 +33,8 @@ The easiest way is Xcode, signed in to a paid Apple Developer account:
 2. In the Organizer: Distribute App > Direct Distribution. Xcode makes the Developer ID certificate when needed and sends the app to Apple.
 3. When it is ready, press Export Notarized App, and put the app in a disk image together with a link to Applications.
 
+Name the disk image `PARAFAC_Studio_Mac.dmg` and publish it in a release with its own tag, such as `mac-v1.4.0`, not marked as latest. The workflow `.github/workflows/downloads.yml` then copies it into the latest release, where the websites and the README look for it. It also adds the Mac file to every new Windows release that has none. GitHub may need a minute until the link works.
+
 `mac/release.sh` is meant to do the same without Xcode's windows. It needs a "Developer ID Application" certificate with its key on this Mac, and a login for Apple's notary service, stored with `xcrun notarytool store-credentials parafac`. Its notarizing steps have not been used yet. `mac/release.sh --try` signs with an "Apple Development" certificate and does not contact Apple. Use it to test the strict signing rules.
 
 The engine uses the .NET runtime of Microsoft from nuget.org. The one of Homebrew needs libraries that other Macs do not have, and the build stops if the engine needs any such library.
