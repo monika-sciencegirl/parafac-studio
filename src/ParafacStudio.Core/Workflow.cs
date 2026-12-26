@@ -67,7 +67,7 @@ public sealed class Workflow(Project project)
     public List<ReportPart> ReportParts = [];
 
     // ---------------------------------------------------------------- results that no longer belong to the settings
-    static readonly string[] FitSettings = ["MinComponents", "MaxComponents", "Starts", "MaxIterations", "Tolerance", "MatchThreshold", "MinCoreConsistency", "RequireCore", "MinSplitsPassed", "SplitStarts", "SplitBy", "SplitSeed", "MinGain", "MaxTwinSimilarity"], TestSettings = ["StabilityRuns", "Sensitivity"];
+    static readonly string[] FitSettings = ["MinComponents", "MaxComponents", "Starts", "MaxIterations", "Tolerance", "MatchThreshold", "MinCoreConsistency", "RequireCore", "MinSplitsPassed", "SplitStarts", "SplitBy", "SplitSeed", "SplitRepeats", "MinGain", "MaxTwinSimilarity"], TestSettings = ["StabilityRuns", "Sensitivity"];
     readonly Dictionary<Step, string> made = [];
     /// <summary>The choices that a step depends on, written as text.</summary>
     string Choices(Step s)
@@ -306,7 +306,18 @@ public sealed class Workflow(Project project)
 
         var (ex, em) = Corrections.CommonGrid([.. Samples.Select(s => s.Full)], O); bool mean = O.EmStep > 0 && O.EmAverage;
         if (O.EmStep > 0) { Applied.Add(mean ? $"averaging of all measured emission points in steps of {O.EmStep:0.##} nm" : $"interpolation of emission to steps of {O.EmStep:0.##} nm"); Log("Emission step", mean ? "Mean of all measured points in each step" : "Read at single points", $"{O.EmStep:0.##} nm"); }
-        Data = Build(O, ex, em, true); LogScatter(ex, em, Log);
+        Data = Build(O, ex, em, true);
+        // Wavelengths at the ends that hold no data, for example after a cut scan end, would get a loading of 0. That looks like a sudden drop of the spectrum.
+        double[] ex1 = ex[Data.Kp.Min()..(Data.Kp.Max() + 1)], em1 = em[Data.Jp.Min()..(Data.Jp.Max() + 1)];
+        if (ex1.Length < ex.Length || em1.Length < em.Length)
+        {
+            if (ex1.Length < 5 || em1.Length < 10) throw new InvalidOperationException("Too few wavelengths hold data after the corrections. Check the wavelength limits and the scatter widths.");
+            Log("Range", "Wavelengths without data at the ends left out", $"Model range: excitation {ex1[0]:0.#}-{ex1[^1]:0.#} nm, emission {em1[0]:0.#}-{em1[^1]:0.#} nm");
+            (ex, em) = (ex1, em1); Data = Build(O, ex, em, true);
+        }
+        LogScatter(ex, em, Log);
+        double fine = (em[^1] - em[0]) / (em.Length - 1);
+        if (O.EmStep == 0 && fine < 0.75) Say(Correct, Status.Warning, $"The emission was measured every {fine:0.##} nm, which gives {em.Length} points per scan. Fluorescence spectra are much smoother than that, so the fit becomes slow without gaining detail.", "Set Emission step to 5 nm and keep Average all points in each step switched on. Every measured point still counts.");
         double negative = Samples.Average(s => s.NegativePercent);
         string low = O.Negatives switch { NegativeFix.Zero => "set to zero", NegativeFix.Missing => "set to missing (NaN)", _ => "kept" };
         Log("Values below zero", char.ToUpperInvariant(low[0]) + low[1..], $"{negative:0.0} % of the cells on average, {Samples.Max(s => s.NegativePercent):0.0} % at most ({Samples.MaxBy(s => s.NegativePercent)!.Raw.Name})");
@@ -366,7 +377,21 @@ public sealed class Workflow(Project project)
         }
         if (O.SplitBy == SplitMode.WholeGroups && Data.Groups.Distinct().Count() < 4) Say(Model, Status.Warning, "Splitting by whole groups needs at least 4 groups. The samples were divided at random instead.", "Fill in the Group column in the Files step.");
         else if (O.SplitBy == SplitMode.WholeGroups && Models.Any(m => m.Splits.Count == 0) && Data.I >= 8) Say(Model, Status.Warning, "Some split halves would hold too few samples, because the groups differ much in size. Split-half validation was not possible for every model.", "Divide the samples at random or alternating.");
+        // One way of dividing the samples can pass by luck. Start with the largest model, and stop at the first one that holds.
+        if (O.SplitBy != SplitMode.Alternating)
+            foreach (var m in Models.OrderByDescending(m => m.R).Where(m => m.SplitsPassed > 0 && Advisor.Worth(m, O)))
+            {
+                for (int i = 1; i <= O.SplitRepeats; i++)
+                {
+                    stop.ThrowIfCancellationRequested(); log?.Invoke($"{m.R} components: split-half with other splits, {i} of {O.SplitRepeats}");
+                    var o = O.Clone(); o.SplitSeed = O.SplitSeed + i; if (Validation.SplitHalf(Data, m.R, o, stop) is { Count: > 0 } more) m.MoreSplits.Add(more);
+                    if (m.Divisions - m.DivisionsPassed(3) > 0.2 * (O.SplitRepeats + 1)) break;   // It can no longer reach 80 %.
+                }
+                if (m.Holds(3)) break;
+            }
         Advice = Advisor.Choose(Models, O);
+        foreach (var m in Models.Where(m => m.SplitsPassed == 3 && m.Divisions > 1 && !m.Holds(3) && m.R != Advice.Recommended))
+            Say(Model, Status.Warning, $"{m.R} components pass all split-half tests in only {m.DivisionsPassed(3)} of {m.Divisions} ways to divide the samples, so this number is not stable.", "Do not rely on it. A few unusual samples may cause it. See which samples have high leverage in the Validate step.");
         if (Advice.Recommended is { } n) { Say(Model, Advice.Strength == "Strong" ? Status.Good : Status.Warning, $"Suggested model: {n} components. Support: {Advice.Strength.ToLowerInvariant()}.", string.Join(" ", Advice.Reasons)); }
         else Say(Model, Status.Warning, "No number of components can be recommended.", string.Join(" ", Advice.Reasons));
         Selected = Models.FirstOrDefault(m => m.R == Advice.Recommended) ?? Models.OrderByDescending(m => m.SplitsPassed).ThenBy(m => m.R).First();
@@ -382,6 +407,7 @@ public sealed class Workflow(Project project)
         Say(Validate, m.Explained >= 95 ? Status.Good : Status.Warning, $"Explained variation: {m.Explained:0.00} %.", m.Explained >= 95 ? "" : "A good EEM model usually explains far more. Look for leftover scatter, noise or outliers.");
         if (m.Splits.Count == 0) Say(Validate, Status.Warning, "Split-half validation was not possible with so few samples.", "Add samples.");
         else Say(Validate, m.SplitsPassed == 3 ? Status.Good : m.SplitsPassed == 0 ? Status.Blocked : Status.Warning, $"Split-half: {m.SplitsPassed} of 3 tests passed.", m.SplitsPassed == 3 ? "" : "Try one component fewer, or remove outliers and run again.");
+        if (m.Divisions > 1) Say(Validate, m.Holds(3) ? Status.Good : Status.Warning, $"Repeated split-half: all 3 tests passed in {m.DivisionsPassed(3)} of {m.Divisions} ways to divide the samples.", m.Holds(3) ? "" : "The result depends on how the samples are divided. Try fewer components.");
         Say(Validate, m.CoreConsistency >= O.MinCoreConsistency ? Status.Good : Status.Warning, m.CoreConsistency < 0 ? "Core consistency: below 0 %." : $"Core consistency: {m.CoreConsistency:0} %.", m.CoreConsistency >= O.MinCoreConsistency ? "" : "Low values can mean too many components. They are also common in valid models of natural organic matter, so judge this together with split-half.");
         Say(Validate, m.MaxSimilarity < O.MaxTwinSimilarity ? Status.Good : Status.Warning, $"Highest similarity between two components: {m.MaxSimilarity:0.00}.", m.MaxSimilarity < O.MaxTwinSimilarity ? "" : "Two components are nearly the same. Use one fewer.");
 

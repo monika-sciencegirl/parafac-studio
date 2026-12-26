@@ -3,3 +3,5 @@ obj/
 dist/
 .vs/
 *.user
+xcuserdata/
+.DS_Store
