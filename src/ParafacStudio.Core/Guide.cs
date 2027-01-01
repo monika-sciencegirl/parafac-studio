@@ -76,13 +76,13 @@ public static class Guide
         new("start", "Start here: the whole way in ten minutes", """
             PARAFAC (parallel factor analysis) splits a set of fluorescence EEMs into a few independent signals. Each signal is one component with an excitation spectrum, an emission spectrum, and an amount (Fmax) in every sample.
             ## Practise first
-            1. Press Project on the left, then Practice project, and choose an empty folder. The app writes simulated data with 4 known components.
+            1. Press Project on the left, then Try demo data. The app makes simulated data with 4 known components, in the folder PARAFAC Studio in your Documents.
             2. Press Run everything. This takes less than a minute on most computers.
             3. The report opens in your browser. The app should suggest 4 components.
             4. Click through the steps on the left and compare them with this guide.
             ## Your own data
-            1. Press New project and choose an empty folder. The app makes the folders Samples, Blanks, Absorbance, Raman and Library.
-            2. Copy your files into them. Or press Open project on a folder that already holds your data.
+            1. Press Choose data folder on the Project page, and pick the folder that holds your files. At the start you can also drop the folder on the window. The app finds the files, also in sub-folders.
+            2. No files there yet? Choose an empty folder, and press Add files or paste your files into it in File Explorer. To go on with earlier work, click it under Recent projects.
             3. Files: check that every file has the right type.
             4. Check data: read the findings, and look at a few raw maps.
             5. Correct: choose the corrections, press Apply corrections, and look at the picture of every correction.
@@ -123,7 +123,7 @@ public static class Guide
 
         new("files", "Step 1: Files", """
             Here you tell the app what each file is.
-            1. Press Scan project folder after you copied new files. You can also drop files or folders on the window, or use the Add buttons.
+            1. Files that you paste into the folder appear when you come back to this page. If not, press Scan project folder. You can also drop files or folders on the window, or use the Add buttons.
             2. Look at the Type column. The app looks at the numbers first: a full grid is an EEM, two columns are a spectrum. Then it looks at the names. A blank looks just like a sample, so its name or folder must say that it is a blank.
             3. Look at every row with Low certainty, and correct the type if needed. Your choice is kept when you scan again.
             4. Untick a file in the Use column to leave it out.

@@ -14,7 +14,9 @@ public static class FileDetector
     public static List<DataFile> Scan(string root, Action<string>? log = null)
     {
         var found = new List<DataFile>();
-        foreach (var path in Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        // Folders that may not be opened are passed over, such as the hidden links in Documents on Windows.
+        var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (var path in Directory.EnumerateFiles(root, "*", all).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             string[] parts = Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar);
             if (parts.Take(parts.Length - 1).Any(p => SkipFolders.Contains(p.ToLowerInvariant()))) continue;
