@@ -59,7 +59,8 @@ public sealed partial class MainWindow : Window
         // Follow Windows when it changes between day and night, as long as the user has not chosen a look.
         UserPreferenceChangedEventHandler follow = (_, _) => Dispatcher.BeginInvoke(() => { if (Theme.Refresh()) Dress(null); }); SystemEvents.UserPreferenceChanged += follow; Closed += (_, _) => SystemEvents.UserPreferenceChanged -= follow;
         SourceInitialized += (_, _) => Theme.TitleBar(this);
-        Show(-1); RefreshRecent(); Activated += (_, _) => { RefreshRecent(); NoticeNewFiles(); };
+        // Not before the window is loaded: until then WPF is not running, and what comes after an await would go on in a background thread and end the app.
+        Show(-1); Loaded += (_, _) => RefreshRecent(); Activated += (_, _) => { RefreshRecent(); NoticeNewFiles(); };
         if (folder != null && Directory.Exists(folder)) Loaded += (_, _) => OpenData(Path.GetFullPath(folder), true);
     }
 

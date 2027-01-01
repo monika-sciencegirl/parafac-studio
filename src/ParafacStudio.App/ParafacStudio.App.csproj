@@ -8,8 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
     <Version>1.4.0</Version>
-    <!-- The last number is the build: 2 = the second Setup file of version 1.4.0. -->
-    <FileVersion>1.4.0.2</FileVersion>
+    <!-- The last number is the build: 3 = the third Setup file of version 1.4.0. -->
+    <FileVersion>1.4.0.3</FileVersion>
     <Product>PARAFAC Studio</Product>
     <Company>Dr. Monika and Dr. Rahul Raoniar</Company>
     <Copyright>Copyright (c) 2026 Dr. Monika and Dr. Rahul Raoniar</Copyright>
