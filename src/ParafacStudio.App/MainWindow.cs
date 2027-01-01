@@ -14,7 +14,7 @@ using Grid = System.Windows.Controls.Grid;
 namespace ParafacStudio.App;
 
 /// <summary>The window: steps on the left, the chosen step on the right, progress at the bottom.</summary>
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     Project? project;
     Workflow? flow;
@@ -45,16 +45,22 @@ public sealed class MainWindow : Window
         foot.Children.Add(bar); foot.Children.Add(stop); foot.Children.Add(status);
         left = new Border { Width = 230, Child = side }; bottom = new Border { Child = foot }; Paint();
         var root = new DockPanel(); DockPanel.SetDock(bottom, Dock.Bottom); DockPanel.SetDock(left, Dock.Left);
-        root.Children.Add(bottom); root.Children.Add(left); root.Children.Add(scroll); Content = root;
-        AllowDrop = true; Drop += (_, e) => { if (running == null && e.Data.GetData(DataFormats.FileDrop) is string[] f) AddPaths(f, null); };
+        root.Children.Add(bottom); root.Children.Add(left); var frame = new Border { BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Child = scroll }; root.Children.Add(frame); Content = root;
+        AllowDrop = true; DragOver += (_, e) => frame.BorderBrush = running == null && e.Data.GetDataPresent(DataFormats.FileDrop) ? Accent : Brushes.Transparent; DragLeave += (_, _) => frame.BorderBrush = Brushes.Transparent;
+        Drop += (_, e) =>
+        {
+            frame.BorderBrush = Brushes.Transparent; if (running != null || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } f) return;
+            if (project != null) AddPaths(f, null); else if (Directory.Exists(f[0])) OpenData(f[0]); else MessageBox.Show(this, "Please drop the folder that holds your data files, not single files.", Title);
+        };
         Closing += (_, _) => { running?.Cancel(); Save(); };
         // A click that nothing else has used, such as one on an empty part, takes the cursor out of a box. The box then keeps its value.
         MouseLeftButtonDown += (_, _) => { if (System.Windows.Input.Keyboard.FocusedElement is TextBox) scroll.Focus(); };
-        KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.F1) { e.Handled = true; Help(page); } if (e.Key == System.Windows.Input.Key.F9) { e.Handled = true; Dress(Theme.Dark ? Look.Light : Look.Dark); } };
+        KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.F1) { e.Handled = true; Help(page); } if (e.Key == System.Windows.Input.Key.F9) { e.Handled = true; Dress(Theme.Dark ? Look.Light : Look.Dark); } if (e.Key == System.Windows.Input.Key.O && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control) { e.Handled = true; PickData(); } };
         // Follow Windows when it changes between day and night, as long as the user has not chosen a look.
         UserPreferenceChangedEventHandler follow = (_, _) => Dispatcher.BeginInvoke(() => { if (Theme.Refresh()) Dress(null); }); SystemEvents.UserPreferenceChanged += follow; Closed += (_, _) => SystemEvents.UserPreferenceChanged -= follow;
         SourceInitialized += (_, _) => Theme.TitleBar(this);
-        if (folder != null && Directory.Exists(folder)) OpenProject(folder); else Show(-1);
+        Show(-1); RefreshRecent(); Activated += (_, _) => { RefreshRecent(); NoticeNewFiles(); };
+        if (folder != null && Directory.Exists(folder)) Loaded += (_, _) => OpenData(Path.GetFullPath(folder), true);
     }
 
     void Paint() { Background = Theme.Page; Foreground = Ink; left.Background = bottom.Background = Back; night.IsChecked = Theme.Dark; Theme.TitleBar(this); }
@@ -117,12 +123,12 @@ public sealed class MainWindow : Window
     // ------------------------------------------------------------ navigation
     void Show(int p)
     {
-        page = p; body.Children.Clear(); scroll.ScrollToTop(); DrawSide();
+        page = p; filesTable = null; body.Children.Clear(); scroll.ScrollToTop(); DrawSide();
         if (p == 6) { ShowGuide(); return; }
         if (p == 8) { ShowAbout(); return; }
         if (project == null || flow == null || p < 0) { ShowStart(); return; }
         new Action[] { ShowFiles, ShowCheck, ShowCorrect, ShowModel, ShowValidate, ShowReport, ShowGuide, ShowFigures, ShowAbout, ShowIndices }[p]();
-        body.IsEnabled = running == null;
+        body.IsEnabled = running == null; if (p == 0) NoticeNewFiles();
     }
 
     void DrawSide()
@@ -147,28 +153,6 @@ public sealed class MainWindow : Window
             var (mark, color, word) = Sign(f.Level); var text = new StackPanel(); text.Children.Add(Say(f.What)); if (f.Next != "") text.Children.Add(Say(f.Next, 13, Soft));
             var line = new DockPanel { Margin = new Thickness(0, 4, 0, 0) }; line.Children.Add(new TextBlock { Text = mark + "  " + word, Foreground = color, FontWeight = FontWeights.SemiBold, Width = 100 }); line.Children.Add(text); body.Children.Add(line);
         }
-    }
-
-    // ------------------------------------------------------------ project
-    void ShowStart()
-    {
-        if (project == null) { var logo = Picture(112); logo.HorizontalAlignment = HorizontalAlignment.Left; logo.Margin = new Thickness(0, 4, 0, 14); body.Children.Add(logo); }
-        body.Children.Add(Say(project == null ? "Start here" : Path.GetFileName(project.Root.TrimEnd('\\', '/')), 24, Ink, true));
-        body.Children.Add(Say(project == null ? "A project is one folder that holds your data and the results. Your raw files are never changed." : project.Root, 14, Soft));
-        Row(MakeButton("New project", () => { if (PickFolder("Choose or make an empty folder") is { } f) { Project.Create(f); OpenProject(f); } }, project == null),
-            MakeButton("Open project", () => { if (PickFolder("Choose a project folder") is { } f) OpenProject(f); }),
-            MakeButton("Practice project", () => { if (PickFolder("Choose an empty folder for the simulated data") is { } f) { if (Directory.EnumerateFileSystemEntries(f).Any()) { MessageBox.Show(this, "That folder is not empty. Please choose an empty one.", Title); return; } DemoData.Create(f); OpenProject(f); } }));
-        if (project == null) return;
-        body.Children.Add(Say("Run all steps at once, or go through them one by one on the left.", 14, Ink, false, 14));
-        Row(MakeButton("Run everything", RunAll, true), MakeButton("Open folder", () => Open(project.Root)));
-        foreach (var n in notes) body.Children.Add(Say(n, 13, Soft));
-    }
-
-    void OpenProject(string folder)
-    {
-        if (running != null) { status.Text = "Please stop the running calculation first."; return; }
-        try { Save(); project = Project.Open(folder); notes = project.Rescan(); flow = new Workflow(project); flow.CheckFiles(); Save(); Show(project.Files.Count > 0 ? 0 : -1); }
-        catch (Exception e) { MessageBox.Show(this, "The project could not be opened: " + e.Message, Title); }
     }
 
     static void Open(string path) { try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception e) { MessageBox.Show(e.Message, "PARAFAC Studio"); } }
@@ -198,11 +182,12 @@ public sealed class MainWindow : Window
     void RunAll() => Work("Working", (log, token) => flow!.RunAll(log, token), -1);
 
     // ------------------------------------------------------------ 1 files
+    DataGrid? filesTable;
     void ShowFiles()
     {
-        Head("Files");
+        Head("Files"); if (project!.Files.Count == 0) { ShowEmpty(() => Pick(null)); foreach (var n in notes) body.Children.Add(Say(n, 13, Soft)); return; }
         body.Children.Add(Say("The type of each file was detected. Change it in the Type column if it is wrong. You can also drop files or folders on this window.", 14, Soft));
-        Row(MakeButton("Scan project folder", () => { notes = project!.Rescan(); Refresh(); }), MakeButton("Add files (detect type)", () => Pick(null)), MakeButton("Add samples", () => Pick(FileKind.Sample)), MakeButton("Add blanks", () => Pick(FileKind.Blank)),
+        Row(MakeButton("Scan project folder", Rescan), MakeButton("Add files (detect type)", () => Pick(null)), MakeButton("Add samples", () => Pick(FileKind.Sample)), MakeButton("Add blanks", () => Pick(FileKind.Blank)),
             MakeButton("Add absorbance", () => Pick(FileKind.Absorbance)), MakeButton("Add Raman", () => Pick(FileKind.Raman)), MakeButton("Add folder", () => { if (PickFolder("Choose a folder with data") is { } f) AddPaths([f], null); }));
         SettingsPanel(["Study"], "", 2);
         body.Children.Add(Say("Dilution factor = final volume / volume of sample (1 = undiluted). You can leave it at 1 when you only compare the shapes of spectra (qualitative). For amounts, and for quenching with a metal, enter it for every sample. In a titration, include the added metal solution: (start volume + added volume) / start volume.", 13, Soft));
@@ -223,7 +208,7 @@ public sealed class MainWindow : Window
             Style S(object key) => (Style)FindResource(key);
             if (c is DataGridCheckBoxColumn k) (k.ElementStyle, k.EditingElementStyle) = (S("GridCheck"), S("GridCheckEdit")); else if (c is DataGridTextColumn t) t.EditingElementStyle = S("GridText"); else if (c is DataGridComboBoxColumn b) b.EditingElementStyle = S(typeof(ComboBox));
         }
-        PassWheel(grid); body.Children.Add(grid);
+        PassWheel(grid); body.Children.Add(grid); filesTable = grid;
         Row(MakeButton("Apply and check data", () => { grid.CommitEdit(DataGridEditingUnit.Row, true); Work("Reading files", (_, _) => { flow!.CheckFiles(); if (flow.Files.Status != Status.Blocked) flow.CheckData(); }, 1); }, true), MakeButton("Run everything", () => { grid.CommitEdit(DataGridEditingUnit.Row, true); RunAll(); }));
         Findings(flow!.Files); foreach (var n in notes) body.Children.Add(Say(n, 13, Soft));
 
@@ -232,9 +217,8 @@ public sealed class MainWindow : Window
 
     void AddPaths(string[] paths, FileKind? kind)
     {
-        if (project == null) { status.Text = "Open or make a project first."; return; }
-        notes = []; var files = paths.SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*.*", SearchOption.AllDirectories).Where(f => TableReader.Extensions.Contains(Path.GetExtension(f).ToLowerInvariant())) : [p]);
-        project.Add(files, kind, notes); Refresh();
+        if (project == null) { status.Text = "Choose a data folder first."; return; }
+        notes = []; project.Add(DataFiles(paths), kind, notes); Refresh();
     }
     void Refresh() { flow!.CheckFiles(); Save(); Show(0); }
 
@@ -275,6 +259,8 @@ public sealed class MainWindow : Window
             else { var c = new TextBox { Width = type != typeof(string) ? 70 : OnAxis(name) ? 104 : 120, Padding = new Thickness(4, 3, 4, 3) }; c.SetBinding(TextBox.TextProperty, bind); c.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) c.GetBindingExpression(TextBox.TextProperty)?.UpdateSource(); }; box = c; }
             System.Windows.Automation.AutomationProperties.SetName(box, label); box.VerticalAlignment = VerticalAlignment.Center; var p = new DockPanel { Margin = new Thickness(0, 4, 24, 4), ToolTip = tip, Background = Brushes.Transparent }; DockPanel.SetDock(box, Dock.Right); p.Children.Add(box); p.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) }); grid.Children.Add(p);
         }
+        // A step that the user typed is the user's choice, also when it is the one that the app would take.
+        if (of is Settings o) grid.AddHandler(Binding.SourceUpdatedEvent, new EventHandler<DataTransferEventArgs>((_, _) => { if (o.EmStep != project!.AutoStep) project.AutoStep = null; }));
         (into ?? body).Children.Add(grid);
     }
 

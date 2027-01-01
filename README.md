@@ -136,16 +136,13 @@ You need a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. The app i
 
 ## First analysis in five minutes
 
-1. On a Mac, press **Try Demo Data**. On Windows, press **Practice project** and choose an empty folder.
+1. Press **Try demo data**. The app makes the data itself, in your Documents folder.
 2. Press **Run everything**. The report opens when it is ready.
 3. The app should suggest **4 components**, which is the number in the simulated data.
 
-For your own data:
+For your own data, press **Choose data folder** and pick the folder that holds your files, or drop it on the window. Then press **Run everything**.
 
-- **On a Mac**, press **Choose Data Folder** and pick the folder that holds your files, or drop it on the window. Then press **Run Everything**.
-- **On Windows**, press **New project**, copy your files into the folders, and press **Run everything**.
-
-The app works out the type of each file and shows it in the Files step, where you can change it. On Windows, these folders are made for you. On a Mac you do not need them.
+The app works out the type of each file and shows it in the Files step, where you can change it. You do not need special folders, but names such as these help the app to recognise your files.
 
 | Folder | Content | Needed? |
 |---|---|---|

@@ -1,5 +1,5 @@
 """Drives the bridge the way the Mac app does. Usage: test_bridge.py <path of parafac-bridge>"""
-import json, os, shutil, zipfile, subprocess, sys, tempfile, time
+import io, json, os, shutil, zipfile, subprocess, sys, tempfile, time
 
 exe = os.path.abspath(sys.argv[1])
 p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory() as root:
     drawings = ask("reportFigures")["result"]; images = os.path.join(root, "images"); os.makedirs(images)
     for n in range(len(drawings)):
         with open(os.path.join(images, f"{n}.png"), "wb") as f: f.write(b"picture %d" % n)
-    s = ask("word", images=images)["result"]; word = zipfile.ZipFile(os.path.join(s["reportFolder"], "report.docx"))
+    s = ask("word", images=images)["result"]; word = zipfile.ZipFile(io.BytesIO(open(os.path.join(s["reportFolder"], "report.docx"), "rb").read()))
     check(f"the Word file holds the {len(drawings)} figures in the right order", s["saved"] == ["report.docx"] and all(word.read(f"word/media/figure{n + 1}.png") == b"picture %d" % n for n in range(len(drawings))))
     s = ask("setFile", key=key, dilution="2")["result"]
     check("a new dilution keeps the results and marks them as outdated", s["steps"][2]["done"] and s["steps"][2]["outdated"]); ask("setFile", key=key, dilution="1")

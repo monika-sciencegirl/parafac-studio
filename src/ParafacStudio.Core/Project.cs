@@ -72,7 +72,9 @@ public sealed class Project
         var old = Files.ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
         var seen = FileDetector.Scan(Root, log.Add);
         var keys = seen.Select(f => f.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var added = Files.Where(f => !keys.Contains(f.Key) && File.Exists(f.Path) && Path.GetRelativePath(Root, f.Path).StartsWith(".."));
+        // On Windows, the relative path to another drive is the full path.
+        bool Outside(string path) { string rel = Path.GetRelativePath(Root, path); return rel.StartsWith("..") || Path.IsPathRooted(rel); }
+        var added = Files.Where(f => !keys.Contains(f.Key) && File.Exists(f.Path) && Outside(f.Path));
         Files = [.. seen.Select(f => old.GetValueOrDefault(f.Key) ?? f), .. added];
         return log;
     }
