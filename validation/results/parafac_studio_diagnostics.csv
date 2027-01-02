@@ -1,0 +1,73 @@
+﻿Components,Explained,Gain,CoreConsistency,SplitTest,MinEx,MinEm,Passed
+2,94.7917,,99.92,AB vs CD,0.9924,0.9971,True
+2,94.7917,,99.92,AC vs BD,0.9941,0.9962,True
+2,94.7917,,99.92,AD vs BC,0.9887,0.9859,True
+3,97.8279,58.3,95.25,AB vs CD,0.5766,0.5127,False
+3,97.8279,58.3,95.25,AC vs BD,0.9941,0.9896,True
+3,97.8279,58.3,95.25,AD vs BC,0.5947,0.5083,False
+4,99.9794,99.05,99.99,AB vs CD,0.9994,1,True
+4,99.9794,99.05,99.99,AC vs BD,0.9996,1,True
+4,99.9794,99.05,99.99,AD vs BC,0.9997,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 1),0.9998,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 1),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 1),0.9993,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 2),0.9995,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 2),0.9993,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 2),0.9997,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 3),0.9997,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 3),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 3),0.9993,0.9999,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 4),0.9997,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 4),0.9997,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 4),0.9997,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 5),0.9997,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 5),0.9996,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 5),0.9996,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 6),0.9995,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 6),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 6),0.999,0.9999,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 7),0.9997,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 7),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 7),0.9995,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 8),0.9996,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 8),0.9993,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 8),0.9997,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 9),0.9996,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 9),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 9),0.9994,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 10),0.9995,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 10),0.9993,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 10),0.9997,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 11),0.9996,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 11),0.9999,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 11),0.9996,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 12),0.9994,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 12),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 12),0.9995,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 13),0.9997,0.9999,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 13),0.9998,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 13),0.9994,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 14),0.9998,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 14),0.9996,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 14),0.9997,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 15),0.9989,0.9999,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 15),0.9998,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 15),0.9996,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 16),0.9995,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 16),0.9997,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 16),0.9995,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 17),0.9993,0.9999,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 17),0.9993,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 17),0.9998,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 18),0.9996,0.9999,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 18),0.9997,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 18),0.9995,1,True
+4,99.9794,99.05,99.99,AB vs CD (extra split 19),0.9996,1,True
+4,99.9794,99.05,99.99,AC vs BD (extra split 19),0.9995,1,True
+4,99.9794,99.05,99.99,AD vs BC (extra split 19),0.9997,1,True
+5,99.9799,2.828,-1588,AB vs CD,0.953,0.9617,True
+5,99.9799,2.828,-1588,AC vs BD,0.842,0.9502,False
+5,99.9799,2.828,-1588,AD vs BC,0.8213,0.9071,False
+6,99.9804,2.254,-1.145E+06,AB vs CD,0.9882,0.9941,True
+6,99.9804,2.254,-1.145E+06,AC vs BD,0.709,0.676,False
+6,99.9804,2.254,-1.145E+06,AD vs BC,0.193,0.2356,False
