@@ -25,7 +25,7 @@ Does PARAFAC Studio give the same answer as the software that researchers alread
 
 - **Same data, other software:** Fmax differs by 0.4 to 0.5 % on average from PARAFAC Studio, and the emission spectra are equal (similarity 0.9999 or more).
 - **Number of components:** 4 is the largest number that passes all three split-half tests, in every program.
-- **One difference:** the excitation spectrum of component 4 above about 370 nm, where the removed scatter hides its signal. There the programs disagree, and the similarity of drEEM to the truth falls to 0.89. See [What the differences mean](#what-the-differences-mean).
+- **One main difference:** the excitation spectrum of component 4 above about 370 nm, where the removed scatter hides its signal. There the programs disagree, and the similarity of drEEM to the truth falls to 0.89. See [What the differences mean](#what-the-differences-mean).
 
 ![Excitation and emission spectra of the four components. The results of all four programs follow the truth, except for component 4 above about 350 nm excitation.](figure.svg)
 

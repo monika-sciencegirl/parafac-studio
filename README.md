@@ -204,7 +204,7 @@ The same test data were also analysed with TensorLy (Python), multiway and staRd
 | Split-half tests passed | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
 | Mean error of the amounts | 1.25 % | 1.42 % | 1.44 % | 1.17 % |
 
-The programs differ in one place: the excitation spectrum of component 4 where the removed scatter hides its signal. The [full report](validation/README.md) has the method, all results, the limits and the scripts to repeat it.
+The programs differ mainly in one place: the excitation spectrum of component 4 where the removed scatter hides its signal. The [full report](validation/README.md) has the method, all results, the limits and the scripts to repeat it.
 
 Every real data set is different. Look at the warnings and the validation page before you publish.
 
