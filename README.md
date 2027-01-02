@@ -186,11 +186,25 @@ To build, test and install in one go, run `.\setup.ps1`. Add `-MakeInstaller` to
 | `src/ParafacStudio.App` | The Windows app |
 | `mac`, `src/ParafacStudio.Bridge` | The Mac app, and the program that connects it to the calculations |
 | `src/ParafacStudio.Cli` | The `parafac` command and the self-test |
+| `validation` | Comparison with Python, R and MATLAB: report, scripts and results |
 | `assets` | Logo and installer pictures |
 
 ## How it is tested
 
 `parafac selftest` runs the whole chain on simulated data with a known answer. It checks, among other things, that the 4 true components are found, that their spectra match the truth (similarity 0.9996), and that their amounts are recovered in Raman units (mean error 1.2 %).
+
+### Comparison with Python, R and MATLAB
+
+The same test data were also analysed with TensorLy (Python), multiway and staRdom (R) and drEEM (MATLAB). All of them find the same 4 components:
+
+| 4 components | PARAFAC Studio | Python, TensorLy | R, staRdom | MATLAB, drEEM |
+|---|---|---|---|---|
+| Explained variation | 99.98 % | 99.98 % | 99.98 % | 99.98 % |
+| Core consistency | 100 % | 100 % | 100 % | 100 % |
+| Split-half tests passed | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Mean error of the amounts | 1.25 % | 1.42 % | 1.44 % | 1.17 % |
+
+The programs differ in one place: the excitation spectrum of component 4 where the removed scatter hides its signal. The [full report](validation/README.md) has the method, all results, the limits and the scripts to repeat it.
 
 Every real data set is different. Look at the warnings and the validation page before you publish.
 
